@@ -1,0 +1,12 @@
+# Apply from the repository root:
+#   kubectl apply -f todo_backend/manifests/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-backend-config
+  namespace: project
+data:
+  POSTGRES_HOST: todo-db
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: todo
+  POSTGRES_DB: todos

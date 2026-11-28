@@ -1,7 +1,9 @@
-# Apply from the repository root:
+# Apply from the repository root, after the database manifests:
 #   kubectl apply -f manifests/namespace.yaml
+#   kubectl apply -f todo_backend/manifests/secret.yaml
+#   kubectl apply -f todo_backend/manifests/configmap.yaml
+#   kubectl apply -f todo_backend/manifests/statefulset.yaml
 #   kubectl apply -f todo_backend/manifests/deployment.yaml
-# The todo list is stored in memory, so this stays at one replica.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -17,13 +19,63 @@ spec:
       labels:
         app: todo-backend
     spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:18.6
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_PORT
+          command:
+            - sh
+            - -c
+            - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: todo-backend
-          image: todo-backend:2.2
+          image: todo-backend:2.8
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: '8080'
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-postgres
+                  key: POSTGRES_PASSWORD
           ports:
             - name: http
               containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /todos
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5

@@ -1,5 +1,6 @@
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { type TodoItem, addTodo, isTodoInputError, listTodos, todoInputError } from './todos.js';
+import { closeDatabase, openDatabase } from './database.js';
 import { readBody } from './body.js';
 
 const DEFAULT_PORT = 8080;
@@ -167,22 +168,23 @@ function respondCreated(
     sendJson(response, HTTP_CREATED, created);
 }
 
+function sendReadFailure(response: ServerResponse, error: unknown): void {
+    console.log(`Failed to read todos: ${errorMessage(error)}`);
+    sendText(response, HTTP_INTERNAL_SERVER_ERROR, 'Failed to read todos\n');
+}
+
 function createTodo(request: IncomingMessage, response: ServerResponse): void {
     const contentType = request.headers['content-type'];
     const formSubmission = mediaType(contentType) === FORM_MEDIA_TYPE;
 
-    readBody(request).then(
-        (body) => {
-            try {
-                respondCreated(response, addTodo(todoText(contentType, body)), formSubmission);
-            } catch (error: unknown) {
-                sendTodoFailure(response, error);
-            }
-        },
-        (error: unknown) => {
+    readBody(request)
+        .then((body) => addTodo(todoText(contentType, body)))
+        .then((created) => {
+            respondCreated(response, created, formSubmission);
+        })
+        .catch((error: unknown) => {
             sendTodoFailure(response, error);
-        },
-    );
+        });
 }
 
 function handleRequest(request: IncomingMessage, response: ServerResponse): void {
@@ -190,7 +192,14 @@ function handleRequest(request: IncomingMessage, response: ServerResponse): void
 
     if (pathName === TODOS_PATH && request.method === 'GET') {
         discardBody(request);
-        sendJson(response, HTTP_OK, listTodos());
+        listTodos().then(
+            (todos) => {
+                sendJson(response, HTTP_OK, todos);
+            },
+            (error: unknown) => {
+                sendReadFailure(response, error);
+            },
+        );
 
         return;
     }
@@ -208,6 +217,8 @@ function handleRequest(request: IncomingMessage, response: ServerResponse): void
 const port = parsePort(process.env.PORT);
 const server = createServer(handleRequest);
 
+await openDatabase();
+
 server.listen(port, '0.0.0.0', () => {
     const address = server.address();
     let boundPort = port;
@@ -216,12 +227,14 @@ server.listen(port, '0.0.0.0', () => {
         boundPort = address.port;
     }
 
-    console.log('Storing todos in memory');
     console.log(`Server started in port ${boundPort}`);
 });
 
 function shutdown(): void {
     server.close();
+    closeDatabase().catch((error: unknown) => {
+        console.log(`Failed to close database connection: ${errorMessage(error)}`);
+    });
 }
 
 process.on('SIGTERM', shutdown);
