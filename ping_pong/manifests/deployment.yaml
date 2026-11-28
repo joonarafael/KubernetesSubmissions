@@ -1,5 +1,8 @@
-# Apply from the repository root:
+# Apply from the repository root, after the database manifests:
 #   kubectl apply -f manifests/namespace.yaml
+#   kubectl apply -f ping_pong/manifests/secret.yaml
+#   kubectl apply -f ping_pong/manifests/configmap.yaml
+#   kubectl apply -f ping_pong/manifests/statefulset.yaml
 #   kubectl apply -f ping_pong/manifests/deployment.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -16,13 +19,63 @@ spec:
       labels:
         app: ping-pong
     spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:18.6
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_PORT
+          command:
+            - sh
+            - -c
+            - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: ping-pong
-          image: ping-pong:2.1
+          image: ping-pong:2.7
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: '8080'
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ping-pong-postgres
+                  key: POSTGRES_PASSWORD
           ports:
             - name: http
               containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /pings
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5

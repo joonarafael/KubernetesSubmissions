@@ -1,5 +1,5 @@
 # Build from the repository root:
-#   docker build -f ping_pong/Dockerfile -t ping-pong:2.1 .
+#   docker build -f ping_pong/Dockerfile -t ping-pong:2.7 .
 FROM node:26-alpine AS build
 
 WORKDIR /app
@@ -16,6 +16,10 @@ FROM node:26-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+COPY --parents */package.json ./
+RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=build /app/ping_pong/dist ./dist
 

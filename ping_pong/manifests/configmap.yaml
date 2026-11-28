@@ -1,0 +1,12 @@
+# Apply from the repository root:
+#   kubectl apply -f ping_pong/manifests/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ping-pong-config
+  namespace: exercises
+data:
+  POSTGRES_HOST: ping-pong-db
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: pingpong
+  POSTGRES_DB: pingpong
