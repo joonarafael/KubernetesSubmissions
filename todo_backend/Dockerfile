@@ -1,5 +1,5 @@
 # Build from the repository root:
-#   docker build -f todo_backend/Dockerfile -t todo-backend:2.2 .
+#   docker build -f todo_backend/Dockerfile -t todo-backend:2.8 .
 FROM node:26-alpine AS build
 
 WORKDIR /app
@@ -16,6 +16,10 @@ FROM node:26-alpine
 WORKDIR /app
 
 ENV NODE_ENV=production
+
+COPY package.json package-lock.json ./
+COPY --parents */package.json ./
+RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=build /app/todo_backend/dist ./dist
 
