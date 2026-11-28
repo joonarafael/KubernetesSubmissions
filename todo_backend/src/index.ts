@@ -141,9 +141,28 @@ function discardBody(request: IncomingMessage): void {
     request.resume();
 }
 
+function logTodoRequest(outcome: string, detail: string): void {
+    console.log(`POST ${TODOS_PATH} ${outcome}: ${detail}`);
+}
+
+function rejectionDetail(todo: string, reason: string): string {
+    if (todo === '') {
+        return reason;
+    }
+
+    return `${reason}: ${todo}`;
+}
+
+function rejectTodo(response: ServerResponse, todo: string, error: unknown): void {
+    const reason = errorMessage(error);
+
+    logTodoRequest('rejected', rejectionDetail(todo, reason));
+    sendText(response, HTTP_BAD_REQUEST, `${reason}\n`);
+}
+
 function sendTodoFailure(response: ServerResponse, error: unknown): void {
     if (isTodoInputError(error)) {
-        sendText(response, HTTP_BAD_REQUEST, `${error.message}\n`);
+        rejectTodo(response, '', error);
 
         return;
     }
@@ -157,7 +176,7 @@ function respondCreated(
     created: TodoItem,
     formSubmission: boolean,
 ): void {
-    console.log(`Added todo (${created.todo.length} characters)`);
+    logTodoRequest('accepted', created.todo);
 
     if (formSubmission) {
         redirect(response, '/');
@@ -173,15 +192,39 @@ function sendReadFailure(response: ServerResponse, error: unknown): void {
     sendText(response, HTTP_INTERNAL_SERVER_ERROR, 'Failed to read todos\n');
 }
 
-function createTodo(request: IncomingMessage, response: ServerResponse): void {
-    const contentType = request.headers['content-type'];
+function handleTodoBody(
+    response: ServerResponse,
+    contentType: string | undefined,
+    body: string,
+): Promise<void> {
     const formSubmission = mediaType(contentType) === FORM_MEDIA_TYPE;
+    let submitted = '';
 
-    readBody(request)
-        .then((body) => addTodo(todoText(contentType, body)))
+    return Promise.resolve()
+        .then(() => {
+            submitted = todoText(contentType, body);
+
+            return addTodo(submitted);
+        })
         .then((created) => {
             respondCreated(response, created, formSubmission);
         })
+        .catch((error: unknown) => {
+            if (isTodoInputError(error)) {
+                rejectTodo(response, submitted, error);
+
+                return;
+            }
+
+            throw error;
+        });
+}
+
+function createTodo(request: IncomingMessage, response: ServerResponse): void {
+    const contentType = request.headers['content-type'];
+
+    readBody(request)
+        .then((body) => handleTodoBody(response, contentType, body))
         .catch((error: unknown) => {
             sendTodoFailure(response, error);
         });
