@@ -1,5 +1,5 @@
 # Build from the repository root:
-#   docker build -f todo_backend/Dockerfile -t todo-backend:2.8 .
+#   docker build -f todo_backend/Dockerfile -t todo-backend:2.10 .
 FROM node:26-alpine AS build
 
 WORKDIR /app

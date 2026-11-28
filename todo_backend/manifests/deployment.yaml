@@ -40,7 +40,7 @@ spec:
             - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: todo-backend
-          image: todo-backend:2.8
+          image: todo-backend:2.10
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
