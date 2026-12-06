@@ -3,7 +3,7 @@ name: Release Project
 on:
   push:
     branches:
-      - master
+      - '**'
     paths:
       - the_project/**
       - todo_backend/**
@@ -30,20 +30,24 @@ env:
   REGISTRY: europe-north1-docker.pkg.dev
   REPOSITORY: dwk
   BRANCH: ${{ github.ref_name }}
-  ROLLOUOT_STATUS_TIMEOUT: 300s
+  DEPLOY_NAMESPACE: ${{ github.ref_name == 'master' && 'project' || github.ref_name }}
+  ROLLOUT_STATUS_TIMEOUT: 300s
 
 jobs:
   build-publish-deploy:
     name: Build, Publish and Deploy
     runs-on: ubuntu-latest
+
     timeout-minutes: 30
-    environment: GKE_PROJECT
+
+    environment: ${{ github.ref_name == 'master' && 'GKE_PROJECT' || 'GKE_BRANCH' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - name: Authenticate With Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.SERVICE_ACCOUNT }}
@@ -94,6 +98,12 @@ jobs:
 
       - name: Deploy Resources
         run: |
+          kubectl create namespace "$DEPLOY_NAMESPACE" || true
+
+          kubectl config set-context --current --namespace="$DEPLOY_NAMESPACE"
+
+          kustomize edit set namespace "$DEPLOY_NAMESPACE"
+
           kustomize edit set image \
             "PROJECT/TODO_APP=$TODO_APP" \
             "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
@@ -101,8 +111,8 @@ jobs:
 
           kustomize build . | kubectl apply -f -
 
-          kubectl rollout status statefulset/todo-db -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-backend -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-app -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
+          kubectl rollout status statefulset/todo-db -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-backend -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-app -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
 
-          kubectl get services -n project -o wide
+          kubectl get services -n "$DEPLOY_NAMESPACE" -o wide
