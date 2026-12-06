@@ -1,7 +1,7 @@
 # Image is published in Artifact Registry. Build and push from the repository root:
-#   docker build -f ping_pong/Dockerfile -t ping-pong:2.7 .
-#   docker tag ping-pong:2.7 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.7
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.7
+#   docker build -f ping_pong/Dockerfile -t ping-pong:2.8 .
+#   docker tag ping-pong:2.8 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.8
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.8
 # Apply from the repository root, after the database manifests:
 #   kubectl apply -f manifests/namespace.yaml
 #   kubectl apply -f ping_pong/manifests/secret.yaml
@@ -44,7 +44,7 @@ spec:
             - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: ping-pong
-          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.7
+          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.8
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT
@@ -79,7 +79,7 @@ spec:
               containerPort: 8080
           readinessProbe:
             httpGet:
-              path: /pings
+              path: /
               port: http
             initialDelaySeconds: 1
             periodSeconds: 5

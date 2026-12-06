@@ -1,12 +1,14 @@
 # Apply from the repository root:
 #   kubectl apply -f log_output/manifests/service.yaml
+# GKE Ingress needs a NodePort service. The node port stays inside the cluster;
+# the Ingress load balancer is the public entrypoint.
 apiVersion: v1
 kind: Service
 metadata:
   name: log-output
   namespace: exercises
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app: log-output
   ports:

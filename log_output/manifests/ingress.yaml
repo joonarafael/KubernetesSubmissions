@@ -1,32 +1,13 @@
 # Apply from the repository root:
 #   kubectl apply -f log_output/manifests/ingress.yaml
-# Shared by log-output (/) and ping-pong (/pingpong).
+# One Ingress so GKE creates a single HTTP load balancer.
+# /pingpong is sent to ping-pong unchanged. / is the log-output page.
+# GKE also requests / on the ping-pong service for its health check.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: log-output
+  name: exercises
   namespace: exercises
-  annotations:
-    traefik.ingress.kubernetes.io/router.priority: '50'
-spec:
-  rules:
-    - http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: log-output
-                port:
-                  number: 8080
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: ping-pong
-  namespace: exercises
-  annotations:
-    traefik.ingress.kubernetes.io/router.priority: '100'
 spec:
   rules:
     - http:
@@ -36,5 +17,12 @@ spec:
             backend:
               service:
                 name: ping-pong
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: log-output
                 port:
                   number: 8080
