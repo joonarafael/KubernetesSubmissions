@@ -1,0 +1,108 @@
+name: Release Project
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - the_project/**
+      - todo_backend/**
+      - kustomization.yaml
+      - kustomizeconfig.yaml
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - .github/workflows/main.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: release-project-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  GKE_CLUSTER: dwk-cluster
+  GKE_ZONE: europe-north1-b
+  REGISTRY: europe-north1-docker.pkg.dev
+  REPOSITORY: dwk
+  BRANCH: ${{ github.ref_name }}
+  ROLLOUOT_STATUS_TIMEOUT: 300s
+
+jobs:
+  build-publish-deploy:
+    name: Build, Publish and Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: GKE_PROJECT
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GKE_PROJECT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Use gcloud CLI
+        run: gcloud info
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3.0.0
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          project_id: ${{ env.PROJECT_ID }}
+          location: ${{ env.GKE_ZONE }}
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$REGISTRY" --quiet
+
+      - name: Form The Image Names
+        run: |
+          tag="${BRANCH//\//-}-$GITHUB_SHA"
+          {
+            echo "TODO_APP=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app:$tag"
+            echo "TODO_BACKEND=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend:$tag"
+            echo "WIKIPEDIA_TODO=$REGISTRY/$PROJECT_ID/$REPOSITORY/wikipedia-todo:$tag"
+          } | tee -a "$GITHUB_ENV"
+
+      - name: Build Images
+        run: |
+          docker build --file the_project/Dockerfile --tag "$TODO_APP" .
+          docker build --file todo_backend/Dockerfile --tag "$TODO_BACKEND" .
+          docker build --file the_project/cron/Dockerfile --tag "$WIKIPEDIA_TODO" .
+
+      - name: Publish Images
+        run: |
+          docker push "$TODO_APP"
+          docker push "$TODO_BACKEND"
+          docker push "$WIKIPEDIA_TODO"
+
+      - name: Set Up Kustomize
+        uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
+        with:
+          kustomize-version: 5.6.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy Resources
+        run: |
+          kustomize edit set image \
+            "PROJECT/TODO_APP=$TODO_APP" \
+            "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
+            "PROJECT/WIKIPEDIA_TODO=$WIKIPEDIA_TODO"
+
+          kustomize build . | kubectl apply -f -
+
+          kubectl rollout status statefulset/todo-db -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-backend -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-app -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
+
+          kubectl get services -n project -o wide
