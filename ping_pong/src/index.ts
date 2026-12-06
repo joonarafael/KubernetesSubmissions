@@ -7,7 +7,7 @@ const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 const ROOT_PATH = '/';
-const PINGPONG_PATH = '/pingpong';
+const HEALTH_PATH = '/health';
 const PINGS_PATH = '/pings';
 
 function parsePort(value: string | undefined): number {
@@ -58,8 +58,8 @@ function sendDatabaseError(response: ServerResponse, error: unknown): void {
 }
 
 function handleGet(response: ServerResponse, pathName: string): void {
-    // Load balancer health checks request / even when user traffic is routed to /pingpong.
-    if (pathName === ROOT_PATH) {
+    // Probes use /health so they do not record a ping. The ping response is /.
+    if (pathName === HEALTH_PATH) {
         readPingCount()
             .then(() => {
                 sendText(response, HTTP_OK, 'ok\n');
@@ -83,7 +83,7 @@ function handleGet(response: ServerResponse, pathName: string): void {
         return;
     }
 
-    if (pathName === PINGPONG_PATH) {
+    if (pathName === ROOT_PATH) {
         recordPing()
             .then((count) => {
                 sendText(response, HTTP_OK, `pong ${count}\n`);
