@@ -1,15 +1,14 @@
 # Apply from the repository root:
 #   kubectl apply -f ping_pong/manifests/service.yaml
-# On GKE this provisions a cloud load balancer. The external address stays
-# <pending> until Google finishes creating it:
-#   kubectl get service ping-pong -n exercises --watch
+# GKE Ingress needs a NodePort service. The node port stays inside the cluster;
+# the Ingress load balancer is the public entrypoint.
 apiVersion: v1
 kind: Service
 metadata:
   name: ping-pong
   namespace: exercises
 spec:
-  type: LoadBalancer
+  type: NodePort
   selector:
     app: ping-pong
   ports:

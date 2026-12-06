@@ -6,6 +6,7 @@ const MAX_PORT = 65_535;
 const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 const HTTP_SERVICE_UNAVAILABLE = 503;
+const ROOT_PATH = '/';
 const PINGPONG_PATH = '/pingpong';
 const PINGS_PATH = '/pings';
 
@@ -57,6 +58,19 @@ function sendDatabaseError(response: ServerResponse, error: unknown): void {
 }
 
 function handleGet(response: ServerResponse, pathName: string): void {
+    // Ingress health checks request / even when user traffic is routed to /pingpong.
+    if (pathName === ROOT_PATH) {
+        readPingCount()
+            .then(() => {
+                sendText(response, HTTP_OK, 'ok\n');
+            })
+            .catch((error: unknown) => {
+                sendDatabaseError(response, error);
+            });
+
+        return;
+    }
+
     if (pathName === PINGS_PATH) {
         readPingCount()
             .then((count) => {

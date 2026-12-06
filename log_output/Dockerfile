@@ -1,5 +1,7 @@
 # Build from the repository root:
 #   docker build -f log_output/Dockerfile -t log-output:2.1 .
+#   docker tag log-output:2.1 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
 FROM node:26-alpine AS build
 
 WORKDIR /app

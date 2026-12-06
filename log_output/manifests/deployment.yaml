@@ -1,3 +1,7 @@
+# Image is published in Artifact Registry. Build and push from the repository root:
+#   docker build -f log_output/Dockerfile -t log-output:2.1 .
+#   docker tag log-output:2.1 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
 # Apply from the repository root:
 #   kubectl apply -f manifests/namespace.yaml
 #   kubectl apply -f log_output/manifests/configmap.yaml
@@ -28,7 +32,7 @@ spec:
             name: log-output-config
       containers:
         - name: log-writer
-          image: log-output:2.1
+          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
           imagePullPolicy: IfNotPresent
           command:
             - node
@@ -40,7 +44,7 @@ spec:
             - name: log-data
               mountPath: /usr/src/app/files
         - name: log-reader
-          image: log-output:2.1
+          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
           imagePullPolicy: IfNotPresent
           command:
             - node
@@ -62,6 +66,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5
           volumeMounts:
             - name: log-data
               mountPath: /usr/src/app/files
