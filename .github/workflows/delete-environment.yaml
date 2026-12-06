@@ -1,0 +1,64 @@
+name: Delete Branch Environment
+
+on:
+  delete:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
+  GKE_CLUSTER: dwk-cluster
+  GKE_ZONE: europe-north1-b
+  DEPLOY_NAMESPACE: ${{ github.event.ref }}
+
+jobs:
+  delete-environment:
+    name: Delete Environment
+
+    if: github.event.ref_type == 'branch' && github.event.ref != 'master'
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 20
+    environment: GKE_BRANCH
+
+    concurrency:
+      group: release-project-refs/heads/${{ github.event.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Authenticate With Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.SERVICE_ACCOUNT }}
+          project_id: ${{ secrets.GKE_PROJECT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3.0.0
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          project_id: ${{ env.PROJECT_ID }}
+          location: ${{ env.GKE_ZONE }}
+
+      - name: Delete Namespace
+        run: |
+          case "$DEPLOY_NAMESPACE" in
+            ""|project|default|kube-*|gke-*|gmp-*)
+              echo "Refusing to delete protected namespace: ${DEPLOY_NAMESPACE:-<empty>}"
+              exit 1
+              ;;
+          esac
+
+          if [[ ! "$DEPLOY_NAMESPACE" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] || [ "${#DEPLOY_NAMESPACE}" -gt 63 ]; then
+            echo "Branch name is not a valid namespace name: $DEPLOY_NAMESPACE"
+            exit 1
+          fi
+
+          echo "Deleting namespace $DEPLOY_NAMESPACE"
+          kubectl delete namespace "$DEPLOY_NAMESPACE" --ignore-not-found --wait=true --timeout=15m
