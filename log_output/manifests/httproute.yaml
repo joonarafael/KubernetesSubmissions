@@ -1,7 +1,8 @@
 # Apply from the repository root, after the Gateway:
 #   kubectl apply -f log_output/manifests/httproute.yaml
-# /pingpong is sent to ping-pong unchanged. / is the log-output page.
-# A longer path prefix wins, so /pingpong is not swallowed by /.
+# /pingpong is rewritten to / before it reaches ping-pong.
+# The app serves that behavior at its own root and does not know the public path.
+# / is the log-output page. A longer path prefix wins, so /pingpong is not swallowed by /.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -15,6 +16,12 @@ spec:
         - path:
             type: PathPrefix
             value: /pingpong
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
       backendRefs:
         - name: ping-pong
           port: 8080
