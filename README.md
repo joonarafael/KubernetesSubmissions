@@ -145,6 +145,186 @@ docker push <user>/<image>:<tag>
 
 ---
 
+## Laptop and cloud lifecycle
+
+Runbook for this checkout: get the laptop and Google Cloud ready, then shut them down. The cloud project is `project-7dd55253-1ffb-44d9-8de`. The cluster name is `dwk-cluster` in `europe-north1-b` (4 × `e2-small`, 32 GB `pd-balanced` boot disks). Images live in Artifact Registry at `europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk`. GitHub Actions deploys with workload identity; that binding stays when the cluster is deleted.
+
+### Open the laptop
+
+```bash
+docker info
+kubectl version --client
+gcloud version
+
+# Local cluster from an earlier session
+k3d cluster list
+k3d cluster start          # if k3s-default exists and is stopped
+kubectl config use-context k3d-k3s-default
+kubectl cluster-info
+```
+
+A new local cluster is `k3d cluster create -a 2` (context `k3d-k3s-default`). See [k3d: Local cluster](#k3d-local-cluster).
+
+### Sign in to gcloud
+
+`gcloud auth login` is your user. It is separate from Application Default Credentials, which client libraries use.
+
+```bash
+gcloud auth login
+gcloud auth list                 # starred row is the active account
+gcloud config set project project-7dd55253-1ffb-44d9-8de
+gcloud config set compute/zone europe-north1-b
+gcloud config set compute/region europe-north1
+gcloud config list
+
+# Docker push/pull against Artifact Registry
+gcloud auth configure-docker europe-north1-docker.pkg.dev --quiet
+
+# Only if a local tool needs ADC (kubectl with the GKE plugin uses `gcloud auth login`)
+gcloud auth application-default login
+```
+
+Sign out on a shared machine. This removes stored user credentials; it does not delete cloud resources.
+
+```bash
+gcloud auth list
+gcloud auth revoke joonarafael@gmail.com   # one account
+gcloud auth revoke --all                   # every user credential on this machine
+gcloud auth application-default revoke     # ADC, if you created them
+```
+
+### Bring the cloud cluster up
+
+Skip this when `gcloud container clusters list` already shows `dwk-cluster` in `RUNNING`.
+
+```bash
+gcloud container clusters create dwk-cluster \
+  --zone=europe-north1-b \
+  --num-nodes=4 \
+  --machine-type=e2-small \
+  --disk-type=pd-balanced \
+  --disk-size=32
+
+gcloud container clusters update dwk-cluster \
+  --location=europe-north1-b \
+  --gateway-api=standard
+
+gcloud container clusters get-credentials dwk-cluster --zone=europe-north1-b
+kubectl config current-context
+kubectl get nodes
+```
+
+Leaving `--cluster-version` unset takes the current regular-channel default.
+
+Workloads are gone after a delete. Postgres and the todo image disk use `standard-rwo` with reclaim policy `Delete`, so that data is gone too. Gateway addresses will be new. From the repository root:
+
+```bash
+# Chapter exercises (log-output, ping-pong) into namespace exercises
+kubectl apply -f manifests/namespace.yaml
+kubectl apply -f log_output/manifests/ -f ping_pong/manifests/
+
+# Course project (todo app, API, Postgres, Wikipedia cron, gateway)
+kubectl apply -k .
+```
+
+Each manifest file has the same apply order in its header if a one-shot directory apply complains about ordering. Re-run the apply once the Gateway API CRDs are installed.
+
+A push that touches `the_project/**` or `todo_backend/**` also deploys the project through `.github/workflows/main.yaml`. That workflow fails until `dwk-cluster` exists again. Published images stay in Artifact Registry across deletes.
+
+Switch kubectl between laptop and cloud explicitly:
+
+```bash
+kubectl config get-contexts
+kubectl config use-context k3d-k3s-default
+kubectl config use-context gke_project-7dd55253-1ffb-44d9-8de_europe-north1-b_dwk-cluster
+```
+
+### Close the laptop
+
+Stop the local cluster so it releases CPU and RAM. `k3d cluster start` brings the same cluster back, including workloads.
+
+```bash
+kubectl config use-context k3d-k3s-default
+k3d cluster stop
+```
+
+Then pick one cloud option below. GKE has no pause. The zonal cluster management fee is covered by the free tier (one zonal standard cluster per billing account). Credits pay for nodes, disks, public IPv4 addresses, and load balancers.
+
+Figures below are list prices around December 2026, converted roughly to euros. Check the remaining balance in the Cloud console before a long break. Confirm the billing account will not charge a card after the credits reach zero.
+
+| What you leave up                    | About                                   | €270 lasts                 |
+| ------------------------------------ | --------------------------------------- | -------------------------- |
+| As created: 4 nodes and 2 gateways   | €3.50–4 / day, ~€110 / month            | about 2–2.5 months of 24/7 |
+| Nodes scaled to 0, gateways still up | ~€1 / day (two global forwarding rules) | many months                |
+| Cluster deleted                      | cents for images in Artifact Registry   | the rest of the course     |
+
+#### Same day — leave the cluster
+
+Fine for a few hours. Four `e2-small` nodes plus the `exercises` and `project` global HTTP gateways are the spend. Public sites:
+
+- exercises gateway (was `34.49.216.61` before the 2026-12-06 delete)
+- project gateway (was `8.233.86.136`)
+
+Those addresses change after a delete and recreate. Read them with `kubectl get gateway -A`.
+
+#### Back tomorrow — scale to zero
+
+Keeps the same gateway addresses, Postgres data, and todo image disk. Virtual machines, boot disks, and node public IPs stop billing. The two load balancers stay at about €1 / day. The control plane stays up and is covered by the free tier.
+
+```bash
+# Park
+gcloud container clusters resize dwk-cluster \
+  --node-pool=default-pool \
+  --num-nodes=0 \
+  --zone=europe-north1-b \
+  --quiet
+
+# Next session
+gcloud container clusters resize dwk-cluster \
+  --node-pool=default-pool \
+  --num-nodes=4 \
+  --zone=europe-north1-b \
+  --quiet
+
+gcloud container clusters get-credentials dwk-cluster --zone=europe-north1-b
+kubectl get nodes
+kubectl get pods -A
+```
+
+#### Away for a week — delete the cluster
+
+Course's own advice. Deleting removes nodes, boot disks, gateways, and PVCs. Workload identity, the Artifact Registry repository, and the GitHub secrets stay.
+
+```bash
+gcloud container clusters delete dwk-cluster --zone=europe-north1-b
+```
+
+The API returns while the delete is still running. Watch it, then check for leftovers. Orphaned forwarding rules and disks keep billing after the cluster is gone.
+
+```bash
+gcloud container operations list --zone=europe-north1-b
+gcloud container clusters list
+
+gcloud compute forwarding-rules list
+gcloud compute addresses list
+gcloud compute disks list
+```
+
+An address with status `RESERVED` and no user is billing. A `pd-balanced` disk in `READY` that no longer belongs to a node or PVC is billing. Delete those leftovers in the console, or with `gcloud compute addresses delete` and `gcloud compute disks delete` once you have confirmed they are not in use.
+
+Next session starts at [Bring the cloud cluster up](#bring-the-cloud-cluster-up).
+
+### Security while the cluster is up
+
+- Both apps are on the public internet. The HTTPRoutes do not pin a hostname. Postgres Services are ClusterIP only.
+- The Kubernetes API has a public address and authorized networks are unset. Calls still need the Google identity from `gcloud auth login`.
+- The default VPC allows SSH (22) and RDP (3389) from `0.0.0.0/0`, and each node has a public IP.
+- `github-actions-sa` has `roles/container.admin`. Anyone who can run a workflow in the GitHub repo can administer the cluster.
+
+For a multi-day break, delete the cluster. Scale to zero when you want the same URLs and database the next day.
+
+---
+
 ## Local environment (this machine)
 
 | Tool             | Version (when documented) |
