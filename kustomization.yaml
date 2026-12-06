@@ -1,0 +1,38 @@
+# The course project: todo app, todo API, Postgres, and the hourly Wikipedia todo.
+# Image names in the manifests are placeholders. This file is what the cluster pulls.
+# From the repository root, against the current kubectl context:
+#   kubectl apply -k .
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: project
+
+configurations:
+  - kustomizeconfig.yaml
+
+resources:
+  - the_project/manifests/namespace.yaml
+  - todo_backend/manifests/secret.yaml
+  - todo_backend/manifests/configmap.yaml
+  - todo_backend/manifests/statefulset.yaml
+  - todo_backend/manifests/service.yaml
+  - todo_backend/manifests/deployment.yaml
+  - todo_backend/manifests/healthcheckpolicy.yaml
+  - the_project/manifests/configmap.yaml
+  - the_project/manifests/persistentvolumeclaim.yaml
+  - the_project/manifests/service.yaml
+  - the_project/manifests/deployment.yaml
+  - the_project/manifests/cronjob.yaml
+  - the_project/manifests/gateway.yaml
+  - the_project/manifests/httproute.yaml
+
+images:
+  - name: PROJECT/TODO_APP
+    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app
+    newTag: '2.6'
+  - name: PROJECT/TODO_BACKEND
+    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backend
+    newTag: '2.10'
+  - name: PROJECT/WIKIPEDIA_TODO
+    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/wikipedia-todo
+    newTag: '2.9'

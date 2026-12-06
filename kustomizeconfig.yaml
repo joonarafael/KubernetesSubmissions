@@ -1,0 +1,15 @@
+# Gateway API and the GKE health check are custom resources. Kustomize
+# otherwise leaves their namespace unset when `namespace` is changed.
+namespace:
+  - kind: Gateway
+    group: gateway.networking.k8s.io
+    path: metadata/namespace
+    create: true
+  - kind: HTTPRoute
+    group: gateway.networking.k8s.io
+    path: metadata/namespace
+    create: true
+  - kind: HealthCheckPolicy
+    group: networking.gke.io
+    path: metadata/namespace
+    create: true

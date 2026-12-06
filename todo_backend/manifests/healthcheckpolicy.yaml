@@ -1,0 +1,19 @@
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+# The load balancer probes /todos. Probing / returns 404, so the backend
+# would be marked unhealthy and the todo API would not receive traffic.
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: todo-backend
+  namespace: project
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        requestPath: /todos
+  targetRef:
+    group: ''
+    kind: Service
+    name: todo-backend

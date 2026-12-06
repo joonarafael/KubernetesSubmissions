@@ -1,5 +1,7 @@
-# Build from the repository root:
+# Image is published in Artifact Registry. Build and push from the repository root:
 #   docker build -f todo_backend/Dockerfile -t todo-backend:2.10 .
+#   docker tag todo-backend:2.10 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backend:2.10
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backend:2.10
 FROM node:26-alpine AS build
 
 WORKDIR /app

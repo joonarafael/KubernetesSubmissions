@@ -1,10 +1,8 @@
 # Postgres for the todo list. One replica, with its own volume.
-# k3s local-path creates the PersistentVolume, so no manual PV is required.
-# Apply from the repository root:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f todo_backend/manifests/secret.yaml
-#   kubectl apply -f todo_backend/manifests/configmap.yaml
-#   kubectl apply -f todo_backend/manifests/statefulset.yaml
+# The claim leaves the storage class unset so the cluster default is used:
+# local-path on k3d, and a persistent disk on GKE.
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
 apiVersion: v1
 kind: Service
 metadata:
@@ -78,7 +76,6 @@ spec:
       spec:
         accessModes:
           - ReadWriteOnce
-        storageClassName: local-path
         resources:
           requests:
             storage: 100Mi

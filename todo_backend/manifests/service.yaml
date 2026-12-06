@@ -1,6 +1,5 @@
-# Apply from the repository root:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f todo_backend/manifests/service.yaml
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
 apiVersion: v1
 kind: Service
 metadata:

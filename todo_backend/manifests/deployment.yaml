@@ -1,9 +1,6 @@
-# Apply from the repository root, after the database manifests:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f todo_backend/manifests/secret.yaml
-#   kubectl apply -f todo_backend/manifests/configmap.yaml
-#   kubectl apply -f todo_backend/manifests/statefulset.yaml
-#   kubectl apply -f todo_backend/manifests/deployment.yaml
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+# PROJECT/TODO_BACKEND is replaced from kustomization.yaml.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -40,7 +37,7 @@ spec:
             - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: todo-backend
-          image: todo-backend:2.10
+          image: PROJECT/TODO_BACKEND
           imagePullPolicy: IfNotPresent
           env:
             - name: PORT

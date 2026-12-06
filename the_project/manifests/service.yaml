@@ -1,6 +1,7 @@
-# Apply from the repository root:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f the_project/manifests/service.yaml
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+# The Gateway load balancer is the public entrypoint. ClusterIP is only
+# reachable inside the cluster and from that load balancer.
 apiVersion: v1
 kind: Service
 metadata:
