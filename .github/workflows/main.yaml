@@ -30,7 +30,7 @@ env:
   REGISTRY: europe-north1-docker.pkg.dev
   REPOSITORY: dwk
   BRANCH: ${{ github.ref_name }}
-  ROLLOUOT_STATUS_TIMEOUT: 300s
+  ROLLOUT_STATUS_TIMEOUT: 300s
 
 jobs:
   build-publish-deploy:
@@ -43,7 +43,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+      - name: Authenticate With Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.SERVICE_ACCOUNT }}
@@ -101,8 +102,8 @@ jobs:
 
           kustomize build . | kubectl apply -f -
 
-          kubectl rollout status statefulset/todo-db -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-backend -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-app -n project --timeout=${{ env.ROLLOUOT_STATUS_TIMEOUT }}
+          kubectl rollout status statefulset/todo-db -n project --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-backend -n project --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-app -n project --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
 
           kubectl get services -n project -o wide
