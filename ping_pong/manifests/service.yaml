@@ -1,14 +1,14 @@
 # Apply from the repository root:
 #   kubectl apply -f ping_pong/manifests/service.yaml
-# GKE Ingress needs a NodePort service. The node port stays inside the cluster;
-# the Ingress load balancer is the public entrypoint.
+# The Gateway load balancer is the public entrypoint. ClusterIP is only
+# reachable inside the cluster and from that load balancer.
 apiVersion: v1
 kind: Service
 metadata:
   name: ping-pong
   namespace: exercises
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: ping-pong
   ports:

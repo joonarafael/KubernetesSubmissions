@@ -58,7 +58,7 @@ function sendDatabaseError(response: ServerResponse, error: unknown): void {
 }
 
 function handleGet(response: ServerResponse, pathName: string): void {
-    // Ingress health checks request / even when user traffic is routed to /pingpong.
+    // Load balancer health checks request / even when user traffic is routed to /pingpong.
     if (pathName === ROOT_PATH) {
         readPingCount()
             .then(() => {

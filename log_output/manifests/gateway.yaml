@@ -1,0 +1,19 @@
+# Apply from the repository root, after the services:
+#   kubectl apply -f log_output/manifests/gateway.yaml
+# One Gateway so GKE creates a single external HTTP load balancer.
+# The cluster must have Gateway API enabled:
+#   gcloud container clusters update dwk-cluster --location=europe-north1-b --gateway-api=standard
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: exercises
+  namespace: exercises
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
