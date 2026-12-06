@@ -1,10 +1,7 @@
 # Creates one todo per hour: "Read <random Wikipedia URL>".
-# The image is local to the cluster. Build and import it before applying:
-#   docker build -f the_project/cron/Dockerfile -t wikipedia-todo:2.9 .
-#   k3d image import wikipedia-todo:2.9 -c k3s-default
-# Apply from the repository root, after the todo backend Service exists:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f the_project/manifests/cronjob.yaml
+# PROJECT/WIKIPEDIA_TODO is replaced from kustomization.yaml.
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -27,7 +24,7 @@ spec:
           restartPolicy: OnFailure
           containers:
             - name: wikipedia-todo
-              image: wikipedia-todo:2.9
+              image: PROJECT/WIKIPEDIA_TODO
               imagePullPolicy: IfNotPresent
               env:
                 - name: TODO_BACKEND_URL

@@ -1,0 +1,27 @@
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+# /todos is the todo API. / is the todo app, including /image.
+# A longer path prefix wins, so /todos is not swallowed by /.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: project
+  namespace: project
+spec:
+  parentRefs:
+    - name: project
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /todos
+      backendRefs:
+        - name: todo-backend
+          port: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: todo-app
+          port: 8080

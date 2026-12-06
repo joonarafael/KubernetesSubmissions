@@ -1,0 +1,8 @@
+# Created with the rest of the project. Kustomize also rewrites this name
+# when the namespace in kustomization.yaml changes.
+# Apply from the repository root:
+#   kubectl apply -k .
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project

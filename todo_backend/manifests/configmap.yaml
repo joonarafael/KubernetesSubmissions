@@ -1,5 +1,5 @@
-# Apply from the repository root:
-#   kubectl apply -f todo_backend/manifests/configmap.yaml
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
 apiVersion: v1
 kind: ConfigMap
 metadata:

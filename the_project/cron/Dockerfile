@@ -1,5 +1,8 @@
-# Hourly Wikipedia todo generator. Build from the repository root:
+# Hourly Wikipedia todo generator. Image is published in Artifact Registry.
+# Build and push from the repository root:
 #   docker build -f the_project/cron/Dockerfile -t wikipedia-todo:2.9 .
+#   docker tag wikipedia-todo:2.9 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/wikipedia-todo:2.9
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/wikipedia-todo:2.9
 FROM curlimages/curl:8.23.0
 
 USER root

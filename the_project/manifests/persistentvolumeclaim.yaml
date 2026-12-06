@@ -1,14 +1,13 @@
-# Claim for the todo app picture cache.
-# Apply from the repository root:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f the_project/manifests/persistentvolumeclaim.yaml
+# Picture cache for the todo app. The claim leaves the storage class unset
+# so the cluster default is used: local-path on k3d, and a persistent disk on GKE.
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: todo-image
   namespace: project
 spec:
-  storageClassName: todo-image
   accessModes:
     - ReadWriteOnce
   resources:

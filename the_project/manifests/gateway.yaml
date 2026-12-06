@@ -1,0 +1,19 @@
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+# One Gateway so GKE creates a single external HTTP load balancer for the project.
+# The cluster must have Gateway API enabled:
+#   gcloud container clusters update dwk-cluster --location=europe-north1-b --gateway-api=standard
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: project
+  namespace: project
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        kinds:
+          - kind: HTTPRoute
