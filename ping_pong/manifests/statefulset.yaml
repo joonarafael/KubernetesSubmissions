@@ -1,5 +1,6 @@
 # Postgres for the ping-pong counter. One replica, with its own volume.
-# k3s local-path creates the PersistentVolume, so no manual PV is required.
+# The claim leaves the storage class unset so the cluster default is used:
+# local-path on k3d, and a persistent disk on GKE.
 # Apply from the repository root:
 #   kubectl apply -f manifests/namespace.yaml
 #   kubectl apply -f ping_pong/manifests/secret.yaml
@@ -78,7 +79,6 @@ spec:
       spec:
         accessModes:
           - ReadWriteOnce
-        storageClassName: local-path
         resources:
           requests:
             storage: 100Mi

@@ -1,12 +1,15 @@
 # Apply from the repository root:
 #   kubectl apply -f ping_pong/manifests/service.yaml
+# On GKE this provisions a cloud load balancer. The external address stays
+# <pending> until Google finishes creating it:
+#   kubectl get service ping-pong -n exercises --watch
 apiVersion: v1
 kind: Service
 metadata:
   name: ping-pong
   namespace: exercises
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: ping-pong
   ports:
