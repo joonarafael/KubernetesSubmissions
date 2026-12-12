@@ -142,6 +142,7 @@ docker push <user>/<image>:<tag>
 | Course               | https://courses.mooc.fi/org/uh-cs/courses/devops-with-kubernetes-2026 |
 | Example apps         | https://github.com/kubernetes-hy/material-example                     |
 | Submissions template | https://github.com/mluukkai/KubernetesSubmissions                     |
+| Google Cloud Console | https://console.cloud.google.com                                      |
 
 ---
 
