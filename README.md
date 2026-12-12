@@ -142,6 +142,7 @@ docker push <user>/<image>:<tag>
 | Course               | https://courses.mooc.fi/org/uh-cs/courses/devops-with-kubernetes-2026 |
 | Example apps         | https://github.com/kubernetes-hy/material-example                     |
 | Submissions template | https://github.com/mluukkai/KubernetesSubmissions                     |
+| Google Cloud Console | https://console.cloud.google.com                                      |
 
 ---
 
@@ -322,6 +323,37 @@ Next session starts at [Bring the cloud cluster up](#bring-the-cloud-cluster-up)
 - `github-actions-sa` has `roles/container.admin`. Anyone who can run a workflow in the GitHub repo can administer the cluster.
 
 For a multi-day break, delete the cluster. Scale to zero when you want the same URLs and database the next day.
+
+---
+
+## Exercise 3.9 — DBaaS vs DIY
+
+### Pros and cons
+
+**DIY: Postgres in the cluster**
+
+- One set of manifests for k3d and GKE. No second product to create, stop, or delete.
+- At this size the database is noise next to the four nodes. The 100Mi disk is cents per month.
+- The Service is cluster-internal. There is no public Postgres address.
+- You choose the exact image and the moment it restarts.
+- You can exec into the pod and inspect the data directory.
+- Security patches, minor updates, and major upgrades are manual.
+- One replica and one ReadWriteOnce disk. A node loss waits on the disk attaching elsewhere.
+- Backups do not exist until they are built. Deleting the cluster deletes the data.
+- The pod has no resource requests, so it competes with the app on an `e2-small`.
+- A full disk, a bad upgrade, or a corrupt volume is repaired by hand.
+
+**DBaaS: Cloud SQL**
+
+- Operating-system and PostgreSQL security patches are applied on a window you set.
+- Automated daily backups and optional point-in-time recovery, with restore from the console.
+- Disk autoresize, monitoring, and high availability without a second StatefulSet.
+- The database survives deletion of `dwk-cluster`. The PVC does not.
+- About €8 / month for the smallest shared-core instance, plus a few euros for disk, before high availability.
+- Shared-core tiers have no Cloud SQL SLA. High availability is about twice the instance price, and it is still a separate system to shut down.
+- Private networking is extra setup. A public IP is a new place to lock down, and an idle public address has its own hourly charge.
+- The app on GKE and the laptop cluster no longer share `POSTGRES_HOST=todo-db`. Local development needs its own Postgres.
+- Major upgrades, database users, and network exposure stay your job.
 
 ---
 
