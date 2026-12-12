@@ -1,0 +1,84 @@
+# Daily pg_dump of the todo database, stored in Cloud Storage.
+# 03:00 UTC. Object name: todo-db/todos-<UTC timestamp>.sql.gz
+#
+# Auth is GKE Workload Identity via the todo-backup service account.
+# No service-account key is stored in git or created by CI.
+# The identity binding covers the project namespace only.
+#
+# Cloud side, once per project (survives cluster deletion):
+#   gcloud storage buckets create gs://project-7dd55253-1ffb-44d9-8de-todo-backups \
+#     --project=project-7dd55253-1ffb-44d9-8de \
+#     --location=europe-north1 \
+#     --uniform-bucket-level-access \
+#     --public-access-prevention
+#   gcloud iam service-accounts create todo-backup \
+#     --display-name="Todo database backup"
+#   gcloud storage buckets add-iam-policy-binding \
+#     gs://project-7dd55253-1ffb-44d9-8de-todo-backups \
+#     --member=serviceAccount:todo-backup@project-7dd55253-1ffb-44d9-8de.iam.gserviceaccount.com \
+#     --role=roles/storage.objectAdmin
+#   gcloud iam service-accounts add-iam-policy-binding \
+#     todo-backup@project-7dd55253-1ffb-44d9-8de.iam.gserviceaccount.com \
+#     --role=roles/iam.workloadIdentityUser \
+#     --member=serviceAccount:project-7dd55253-1ffb-44d9-8de.svc.id.goog[project/todo-backup]
+#
+# The cluster needs Workload Identity:
+#   --workload-pool=project-7dd55253-1ffb-44d9-8de.svc.id.goog
+#
+# Apply with the rest of the project, from the repository root:
+#   kubectl apply -k .
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: todo-backup
+  namespace: project
+spec:
+  schedule: '0 3 * * *'
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app: todo-backup
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: todo-backup
+          containers:
+            - name: todo-backup
+              image: PROJECT/TODO_BACKUP
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PGHOST
+                  valueFrom:
+                    configMapKeyRef:
+                      name: todo-backend-config
+                      key: POSTGRES_HOST
+                - name: PGPORT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: todo-backend-config
+                      key: POSTGRES_PORT
+                - name: PGUSER
+                  valueFrom:
+                    configMapKeyRef:
+                      name: todo-backend-config
+                      key: POSTGRES_USER
+                - name: PGDATABASE
+                  valueFrom:
+                    configMapKeyRef:
+                      name: todo-backend-config
+                      key: POSTGRES_DB
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: todo-postgres
+                      key: POSTGRES_PASSWORD
+                - name: BACKUP_BUCKET
+                  value: project-7dd55253-1ffb-44d9-8de-todo-backups
