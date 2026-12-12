@@ -39,6 +39,15 @@ spec:
         - name: postgres
           image: postgres:18.6
           imagePullPolicy: IfNotPresent
+          # Idle working set is about 60Mi. shared_buffers is 128MB; cgroup peak so far is 115Mi.
+          # The limit leaves room for maintenance_work_mem (64MB) on top of that.
+          resources:
+            requests:
+              cpu: '50m'
+              memory: '128Mi'
+            limits:
+              cpu: '500m'
+              memory: '256Mi'
           ports:
             - name: postgres
               containerPort: 5432
