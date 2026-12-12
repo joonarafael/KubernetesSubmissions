@@ -357,6 +357,16 @@ For a multi-day break, delete the cluster. Scale to zero when you want the same 
 
 ---
 
+## Exercise 3.12 — logs for a new todo
+
+`dwk-cluster` already sends workload stdout to Cloud Logging. Application logs for the project are in Kubernetes Engine, on the `todo-backend` deployment, under the Logs tab (Workload logs).
+
+The picture is that view after creating `Exercise 3.12: new todo at 2026-12-12T10:11:03Z`. The backend line is `POST /todos accepted: ...`.
+
+![todo-backend log when a new todo is created](images/exercise-3.12-new-todo-logs.png)
+
+---
+
 ## Local environment (this machine)
 
 | Tool             | Version (when documented) |
