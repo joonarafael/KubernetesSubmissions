@@ -54,6 +54,14 @@ spec:
             - name: todo-backup
               image: PROJECT/TODO_BACKUP
               imagePullPolicy: IfNotPresent
+              # pg_dump of this database plus the upload peaks around 25Mi.
+              resources:
+                requests:
+                  cpu: '20m'
+                  memory: '32Mi'
+                limits:
+                  cpu: '200m'
+                  memory: '128Mi'
               env:
                 - name: PGHOST
                   valueFrom:

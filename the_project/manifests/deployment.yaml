@@ -30,6 +30,14 @@ spec:
         - name: todo-app
           image: PROJECT/TODO_APP
           imagePullPolicy: IfNotPresent
+          # Serving the page and the cached picture peaks around 30Mi and a few millicores.
+          resources:
+            requests:
+              cpu: '20m'
+              memory: '32Mi'
+            limits:
+              cpu: '200m'
+              memory: '128Mi'
           env:
             - name: PORT
               valueFrom:

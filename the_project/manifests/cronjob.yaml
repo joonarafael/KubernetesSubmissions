@@ -26,6 +26,14 @@ spec:
             - name: wikipedia-todo
               image: PROJECT/WIKIPEDIA_TODO
               imagePullPolicy: IfNotPresent
+              # One Wikipedia request and a curl POST. Peak was about 6Mi.
+              resources:
+                requests:
+                  cpu: '10m'
+                  memory: '8Mi'
+                limits:
+                  cpu: '100m'
+                  memory: '32Mi'
               env:
                 - name: TODO_BACKEND_URL
                   value: http://todo-backend:8080/todos
