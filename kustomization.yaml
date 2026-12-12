@@ -1,4 +1,5 @@
-# The course project: todo app, todo API, Postgres, and the hourly Wikipedia todo.
+# The course project: todo app, todo API, Postgres, the hourly Wikipedia todo,
+# and the daily database backup.
 # Image names in the manifests are placeholders. This file is what the cluster pulls.
 # From the repository root, against the current kubectl context:
 #   kubectl apply -k .
@@ -23,6 +24,8 @@ resources:
   - the_project/manifests/service.yaml
   - the_project/manifests/deployment.yaml
   - the_project/manifests/cronjob.yaml
+  - the_project/manifests/backup-serviceaccount.yaml
+  - the_project/manifests/backup-cronjob.yaml
   - the_project/manifests/gateway.yaml
   - the_project/manifests/httproute.yaml
 
@@ -36,3 +39,6 @@ images:
   - name: PROJECT/WIKIPEDIA_TODO
     newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/wikipedia-todo
     newTag: '2.9'
+  - name: PROJECT/TODO_BACKUP
+    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backup
+    newTag: '1.0'

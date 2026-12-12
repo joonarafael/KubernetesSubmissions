@@ -19,6 +19,7 @@ pnpm-debug.log*
 !.env.example
 *.pem
 *.key
+key.json
 kubeconfig
 *.kubeconfig
 
