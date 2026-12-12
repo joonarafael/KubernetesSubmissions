@@ -2,12 +2,14 @@
 #   docker build -f ping_pong/Dockerfile -t ping-pong:2.9 .
 #   docker tag ping-pong:2.9 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.9
 #   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.9
-# Apply from the repository root, after the database manifests:
+# Apply from the repository root. The database StatefulSet can be missing:
+# the process stays up, and /health fails until Postgres answers a query.
 #   kubectl apply -f manifests/namespace.yaml
 #   kubectl apply -f ping_pong/manifests/secret.yaml
 #   kubectl apply -f ping_pong/manifests/configmap.yaml
-#   kubectl apply -f ping_pong/manifests/statefulset.yaml
 #   kubectl apply -f ping_pong/manifests/deployment.yaml
+#   kubectl apply -f ping_pong/manifests/service.yaml
+# HealthCheckPolicy is GKE-only:
 #   kubectl apply -f ping_pong/manifests/healthcheckpolicy.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -24,25 +26,6 @@ spec:
       labels:
         app: ping-pong
     spec:
-      initContainers:
-        - name: wait-for-postgres
-          image: postgres:18.6
-          imagePullPolicy: IfNotPresent
-          env:
-            - name: POSTGRES_HOST
-              valueFrom:
-                configMapKeyRef:
-                  name: ping-pong-config
-                  key: POSTGRES_HOST
-            - name: POSTGRES_PORT
-              valueFrom:
-                configMapKeyRef:
-                  name: ping-pong-config
-                  key: POSTGRES_PORT
-          command:
-            - sh
-            - -c
-            - until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT"; do echo "waiting for postgres"; sleep 2; done
       containers:
         - name: ping-pong
           image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.9
@@ -78,9 +61,11 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # /health reads the counter, so this stays failed without a database connection.
           readinessProbe:
             httpGet:
               path: /health
               port: http
             initialDelaySeconds: 1
             periodSeconds: 5
+            timeoutSeconds: 3
