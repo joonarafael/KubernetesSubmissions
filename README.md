@@ -367,6 +367,16 @@ The picture is that view after creating `Exercise 3.12: new todo at 2026-12-12T1
 
 ---
 
+## Exercise 4.3 - Prometheus
+
+The following query shows the number of pods created by StatefulSets in `prometheus` namespace:
+
+```promql
+sum(kube_pod_info{namespace="prometheus", created_by_kind="StatefulSet"})
+```
+
+---
+
 ## Local environment (this machine)
 
 | Tool             | Version (when documented) |
