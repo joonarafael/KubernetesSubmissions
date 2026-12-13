@@ -1,5 +1,4 @@
-# Apply from the repository root, after the Gateway:
-#   kubectl apply -f log_output/manifests/httproute.yaml
+# Apply after the Gateway.
 # /pingpong is rewritten to / before it reaches ping-pong.
 # The app serves that behavior at its own root and does not know the public path.
 # / is the log-output page. A longer path prefix wins, so /pingpong is not swallowed by /.

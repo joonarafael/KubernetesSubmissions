@@ -24,9 +24,6 @@
 #
 # The cluster needs Workload Identity:
 #   --workload-pool=project-7dd55253-1ffb-44d9-8de.svc.id.goog
-#
-# Apply with the rest of the project, from the repository root:
-#   kubectl apply -k .
 apiVersion: batch/v1
 kind: CronJob
 metadata:

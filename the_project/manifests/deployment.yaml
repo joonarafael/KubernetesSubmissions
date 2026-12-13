@@ -1,5 +1,4 @@
-# Apply with the rest of the project, from the repository root:
-#   kubectl apply -k .
+# Apply with the rest of the project, from the repository root.
 # PROJECT/TODO_APP is replaced from kustomization.yaml.
 # Recreate fits the ReadWriteOnce picture cache: the disk is released
 # before the next pod starts.
@@ -68,8 +67,7 @@ spec:
             - name: http
               containerPort: 8080
           # /healthz lists todos, so the pod stays unready until Postgres answers.
-          # The break button fails this check. Liveness then restarts the container,
-          # which clears the in-memory failure and the app is healthy again.
+          # The break button fails this check.
           readinessProbe:
             httpGet:
               path: /healthz

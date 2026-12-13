@@ -1,7 +1,6 @@
 # Picture cache for the todo app. The claim leaves the storage class unset
 # so the cluster default is used: local-path on k3d, and a persistent disk on GKE.
-# Apply with the rest of the project, from the repository root:
-#   kubectl apply -k .
+# Apply with the rest of the project, from the repository root.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

@@ -1,18 +1,13 @@
-# Image is published in Artifact Registry. Build and push from the repository root:
-#   docker build -f ping_pong/Dockerfile -t ping-pong:2.9 .
-#   docker tag ping-pong:2.9 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.9
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/ping-pong:2.9
-# Apply from the repository root. The database StatefulSet can be missing:
-# the process stays up, and /health fails until Postgres answers a query.
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f ping_pong/manifests/secret.yaml
-#   kubectl apply -f ping_pong/manifests/configmap.yaml
-#   kubectl apply -f ping_pong/manifests/deployment.yaml
-#   kubectl apply -f ping_pong/manifests/service.yaml
-# HealthCheckPolicy is GKE-only:
-#   kubectl apply -f ping_pong/manifests/healthcheckpolicy.yaml
-apiVersion: apps/v1
-kind: Deployment
+# This Rollout replaces the ping-pong Deployment. Delete that Deployment
+# before the first apply, or the two controllers will fight over the pods.
+# The Service still selects app=ping-pong.
+# The database StatefulSet can be missing:  the process stays up,
+# and /health fails until Postgres answers a query.
+# The first apply starts the replica immediately. A later change to this
+# pod template shifts half the weight, then ping-pong-cpu watches the
+# namespace CPU rate for five minutes and aborts the canary if it is too high.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
 metadata:
   name: ping-pong
   namespace: exercises
@@ -21,6 +16,13 @@ spec:
   selector:
     matchLabels:
       app: ping-pong
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50
+        - analysis:
+            templates:
+              - templateName: ping-pong-cpu
   template:
     metadata:
       labels:

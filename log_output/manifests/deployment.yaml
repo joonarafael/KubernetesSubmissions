@@ -1,11 +1,4 @@
-# Image is published in Artifact Registry. Build and push from the repository root:
-#   docker build -f log_output/Dockerfile -t log-output:2.1 .
-#   docker tag log-output:2.1 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
-# Apply from the repository root:
-#   kubectl apply -f manifests/namespace.yaml
-#   kubectl apply -f log_output/manifests/configmap.yaml
-#   kubectl apply -f log_output/manifests/deployment.yaml
+# Image is published in Artifact Registry.
 # The log file is shared only by the writer and reader in this pod.
 apiVersion: apps/v1
 kind: Deployment

@@ -1,0 +1,33 @@
+# Canary gate for ping-pong. A pod-template change on the Rollout runs this
+# for five minutes. The first sample at or above the limit fails the run,
+# and Argo Rollouts puts the stable pods back.
+# Apply before or with the Rollout.
+# Prometheus is the Helm release `prom` in namespace monitoring.
+# The Service port is 80; the container listens on 9090.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: ping-pong-cpu
+  namespace: exercises
+spec:
+  metrics:
+    - name: namespace-cpu-rate
+      # Five samples, one minute apart: the watch the exercise asks for.
+      interval: 1m
+      count: 5
+      # Cores, not millicores. Idle ping-pong plus Postgres sits around a
+      # few thousandths of a core. 0.2 leaves that room and still stops a
+      # release that burns a fifth of a core.
+      successCondition: result < 0.2
+      # 0 means the first failed sample aborts.
+      failureLimit: 0
+      provider:
+        prometheus:
+          address: http://prom-prometheus-server.monitoring.svc.cluster.local:80
+          query: |
+            scalar(
+              sum(
+                rate(container_cpu_usage_seconds_total{namespace="exercises", container!="", cpu="total"}[5m])
+              )
+              or vector(0)
+            )
