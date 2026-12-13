@@ -2,14 +2,19 @@ import { type CachedImage, imageDirectory, imageMaxAgeMs } from './image-file.js
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { cacheErrorMessage, createImageCache, pictureUrl } from './image-cache.js';
 import { readTodos, todoBackendUrl, todoErrorMessage } from './todos.js';
-import { renderIndexPage } from './page.js';
+import { renderFailurePage, renderIndexPage } from './page.js';
 
 const MAX_PORT = 65_535;
 const HTTP_OK = 200;
+const HTTP_SEE_OTHER = 303;
 const HTTP_NOT_FOUND = 404;
 const HTTP_INTERNAL_SERVER_ERROR = 500;
 const IMAGE_PATH = '/image';
+const HEALTH_PATH = '/healthz';
+const BREAK_PATH = '/break';
 const SHUTDOWN_PATH = '/shutdown';
+const HEALTH_OK = 'ok';
+const HEALTH_UNHEALTHY = 'unhealthy';
 const SHUTDOWN_EXIT_DELAY_MS = 1000;
 
 function parsePort(value: string | undefined): number {
@@ -46,12 +51,37 @@ function sendText(response: ServerResponse, status: number, body: string): void 
     response.end(body);
 }
 
-function sendPage(response: ServerResponse, todos: readonly string[], unavailable: boolean): void {
+function sendJson(response: ServerResponse, status: number, body: unknown): void {
+    response.writeHead(status, {
+        'cache-control': 'no-store',
+        'content-type': 'application/json; charset=utf-8',
+    });
+    response.end(`${JSON.stringify(body)}\n`);
+}
+
+function sendHtml(response: ServerResponse, body: string): void {
     response.writeHead(HTTP_OK, {
         'cache-control': 'no-store',
         'content-type': 'text/html; charset=utf-8',
     });
-    response.end(renderIndexPage(todos, unavailable));
+    response.end(body);
+}
+
+function redirect(response: ServerResponse, location: string): void {
+    response.writeHead(HTTP_SEE_OTHER, {
+        'cache-control': 'no-store',
+        'content-type': 'text/plain; charset=utf-8',
+        location,
+    });
+    response.end('See other\n');
+}
+
+function sendPage(response: ServerResponse, todos: readonly string[], unavailable: boolean): void {
+    sendHtml(response, renderIndexPage(todos, unavailable));
+}
+
+function sendFailurePage(response: ServerResponse): void {
+    sendHtml(response, renderFailurePage());
 }
 
 function sendImage(response: ServerResponse, image: CachedImage): void {
@@ -83,6 +113,9 @@ interface Runtime {
 
 const runtime: Runtime = {};
 let stopping = false;
+
+// The flag lives in this process. A liveness restart starts a new one, so the app is healthy again.
+let isHealthy = true;
 
 function stopProcess(): void {
     if (stopping) {
@@ -129,7 +162,48 @@ function shutdown(request: IncomingMessage, response: ServerResponse): void {
     });
 }
 
+function sendUnhealthy(response: ServerResponse): void {
+    sendJson(response, HTTP_INTERNAL_SERVER_ERROR, { status: HEALTH_UNHEALTHY });
+}
+
+function sendHealth(response: ServerResponse): void {
+    if (!isHealthy) {
+        sendUnhealthy(response);
+
+        return;
+    }
+
+    readTodos(todoUrl).then(
+        () => {
+            if (!isHealthy) {
+                sendUnhealthy(response);
+
+                return;
+            }
+
+            sendJson(response, HTTP_OK, { status: HEALTH_OK });
+        },
+        (error: unknown) => {
+            console.log(`Health check failed: ${todoErrorMessage(error)}`);
+            sendUnhealthy(response);
+        },
+    );
+}
+
+function breakApp(request: IncomingMessage, response: ServerResponse): void {
+    discardBody(request);
+    isHealthy = false;
+    console.log('App marked unhealthy');
+    redirect(response, '/');
+}
+
 function sendIndex(response: ServerResponse): void {
+    if (!isHealthy) {
+        sendFailurePage(response);
+
+        return;
+    }
+
     readTodos(todoUrl).then(
         (todos) => {
             sendPage(response, todos, false);
@@ -142,6 +216,12 @@ function sendIndex(response: ServerResponse): void {
 }
 
 function handleGet(response: ServerResponse, pathName: string): boolean {
+    if (pathName === HEALTH_PATH) {
+        sendHealth(response);
+
+        return true;
+    }
+
     if (pathName === '/') {
         sendIndex(response);
 
@@ -164,8 +244,15 @@ function handleRequest(request: IncomingMessage, response: ServerResponse): void
         return;
     }
 
+    if (request.method === 'POST' && pathName === BREAK_PATH) {
+        breakApp(request, response);
+
+        return;
+    }
+
     if (request.method === 'POST' && pathName === SHUTDOWN_PATH) {
         shutdown(request, response);
+
         return;
     }
 

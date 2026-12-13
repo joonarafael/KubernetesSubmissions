@@ -78,8 +78,19 @@ const INDEX_PAGE = `<!DOCTYPE html>
   .course {
     margin-top: 2.5rem;
   }
-  .shutdown {
+  .break {
     margin-top: 2rem;
+    padding: 0.65rem 1.3rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #e57373;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .shutdown {
+    margin-top: 1rem;
   }
 </style>
 </head>
@@ -94,6 +105,9 @@ const INDEX_PAGE = `<!DOCTYPE html>
 <h2>Todos</h2>
 __TODOS__
 <p class="course">DevOps with Kubernetes 2026</p>
+<form action="/break" method="post">
+<button class="break" type="submit">break the app</button>
+</form>
 <form action="/shutdown" method="post">
 <button class="shutdown" type="submit">Shut down</button>
 </form>
@@ -128,6 +142,54 @@ function todoSection(todos: readonly string[], unavailable: boolean): string {
     return `<ul class="todos">\n${items}\n</ul>`;
 }
 
+const FAILURE_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Failure</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #fff7f7;
+    color: #8f1d1d;
+    font-family: sans-serif;
+  }
+  .failure {
+    max-width: 44rem;
+    margin: 2rem;
+    padding: 2.75rem 2rem;
+    border: 1px solid #f3c1c1;
+    border-radius: 0.85rem;
+    background: #fdecec;
+    text-align: center;
+  }
+  h1 {
+    margin: 0;
+    font-size: 2.4rem;
+  }
+  p {
+    margin: 1.1rem 0 0;
+    font-size: 1.2rem;
+  }
+</style>
+</head>
+<body>
+<main class="failure">
+<h1>System Failure</h1>
+<p>The Todo App is currently unhealthy. Please wait for recovery.</p>
+</main>
+</body>
+</html>
+`;
+
 export function renderIndexPage(todos: readonly string[], unavailable: boolean): string {
     return INDEX_PAGE.replace('__TODOS__', () => todoSection(todos, unavailable));
+}
+
+export function renderFailurePage(): string {
+    return FAILURE_PAGE;
 }

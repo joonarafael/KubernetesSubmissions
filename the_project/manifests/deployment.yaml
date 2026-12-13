@@ -67,11 +67,21 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # /healthz lists todos, so the pod stays unready until Postgres answers.
+          # The break button fails this check. Liveness then restarts the container,
+          # which clears the in-memory failure and the app is healthy again.
           readinessProbe:
             httpGet:
-              path: /
+              path: /healthz
               port: http
             initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
             periodSeconds: 5
             timeoutSeconds: 3
           volumeMounts:
