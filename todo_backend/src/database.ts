@@ -10,22 +10,43 @@ const MAX_RETRY_DELAY_MS = 5000;
 const RETRY_BACKOFF_FACTOR = 2;
 const EMPTY_ROW_COUNT = 0;
 const FIRST_ROW_INDEX = 0;
+const MISSING_TODO_ERROR = 'MissingTodoError';
+
+const MIN_TODO_ID = 1;
+const MAX_TODO_ID = 2_147_483_647;
 
 const CREATE_TODOS_SQL = `CREATE TABLE IF NOT EXISTS todos (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     todo text NOT NULL
 )`;
 
-const LIST_TODOS_SQL = `SELECT todo
+// Volumes created before the done column still have the original table.
+const ENSURE_DONE_COLUMN_SQL = `ALTER TABLE todos
+ADD COLUMN IF NOT EXISTS done boolean NOT NULL DEFAULT false`;
+
+const LIST_TODOS_SQL = `SELECT id, todo, done
 FROM todos
 ORDER BY id`;
 
 const INSERT_TODO_SQL = `INSERT INTO todos (todo)
 VALUES ($1)
-RETURNING todo`;
+RETURNING id, todo, done`;
+
+const UPDATE_TODO_DONE_SQL = `UPDATE todos
+SET done = $2
+WHERE id = $1
+RETURNING id, todo, done`;
 
 interface TodoRow {
+    id: number;
     todo: string;
+    done: boolean;
+}
+
+export interface StoredTodo {
+    id: number;
+    todo: string;
+    done: boolean;
 }
 
 function errorMessage(error: unknown): string {
@@ -80,24 +101,51 @@ function nextDelay(currentDelayMs: number): number {
     return increasedDelayMs;
 }
 
-function storedTodo(value: string): string {
-    if (value !== '') {
-        return value;
+function storedTodo(row: TodoRow): StoredTodo {
+    if (!Number.isSafeInteger(row.id) || row.id < MIN_TODO_ID || row.id > MAX_TODO_ID) {
+        throw new Error('Todo row is invalid');
     }
 
-    throw new Error('Todo row is invalid');
+    if (typeof row.todo !== 'string' || row.todo === '' || typeof row.done !== 'boolean') {
+        throw new Error('Todo row is invalid');
+    }
+
+    return {
+        done: row.done,
+        id: row.id,
+        todo: row.todo,
+    };
 }
 
-function todoFromResult(result: QueryResult<TodoRow>): string {
+function todoFromResult(result: QueryResult<TodoRow>): StoredTodo {
     if (result.rows.length === EMPTY_ROW_COUNT) {
         throw new Error('Todo row is missing');
     }
 
-    return storedTodo(result.rows[FIRST_ROW_INDEX].todo);
+    return storedTodo(result.rows[FIRST_ROW_INDEX]);
 }
 
-function todosFromResult(result: QueryResult<TodoRow>): string[] {
-    return result.rows.map((row) => storedTodo(row.todo));
+function todosFromResult(result: QueryResult<TodoRow>): StoredTodo[] {
+    return result.rows.map((row) => storedTodo(row));
+}
+
+function missingTodoError(): Error {
+    const error = new Error('Todo not found');
+    error.name = MISSING_TODO_ERROR;
+
+    return error;
+}
+
+export function isMissingTodoError(error: unknown): error is Error {
+    return error instanceof Error && error.name === MISSING_TODO_ERROR;
+}
+
+function updatedTodo(result: QueryResult<TodoRow>): StoredTodo {
+    if (result.rows.length === EMPTY_ROW_COUNT) {
+        throw missingTodoError();
+    }
+
+    return storedTodo(result.rows[FIRST_ROW_INDEX]);
 }
 
 const pool = new Pool({
@@ -117,7 +165,7 @@ pool.on('error', (error: Error) => {
 });
 
 function ensureSchema(): Promise<unknown> {
-    return pool.query(CREATE_TODOS_SQL);
+    return pool.query(CREATE_TODOS_SQL).then(() => pool.query(ENSURE_DONE_COLUMN_SQL));
 }
 
 export function openDatabase(delayMs = INITIAL_RETRY_DELAY_MS): Promise<void> {
@@ -136,10 +184,16 @@ export function closeDatabase(): Promise<void> {
     return pool.end();
 }
 
-export function readTodoTexts(): Promise<string[]> {
+export function readTodoRecords(): Promise<StoredTodo[]> {
     return pool.query<TodoRow>(LIST_TODOS_SQL).then((result) => todosFromResult(result));
 }
 
-export function storeTodo(todo: string): Promise<string> {
+export function storeTodo(todo: string): Promise<StoredTodo> {
     return pool.query<TodoRow>(INSERT_TODO_SQL, [todo]).then((result) => todoFromResult(result));
+}
+
+export function updateTodoDone(id: number, done: boolean): Promise<StoredTodo> {
+    return pool
+        .query<TodoRow>(UPDATE_TODO_DONE_SQL, [id, done])
+        .then((result) => updatedTodo(result));
 }

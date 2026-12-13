@@ -2,6 +2,8 @@ const FETCH_TIMEOUT_MS = 2000;
 const TODO_READ_ERROR = 'TodoReadError';
 const TODO_MIN_LENGTH = 1;
 const TODO_MAX_LENGTH = 140;
+const MIN_TODO_ID = 1;
+const MAX_TODO_ID = 2_147_483_647;
 
 export function todoBackendUrl(value: string | undefined): string {
     if (typeof value !== 'string' || value === '') {
@@ -11,19 +13,38 @@ export function todoBackendUrl(value: string | undefined): string {
     return value;
 }
 
-interface TodoItem {
+export interface TodoItem {
+    id: number;
     todo: string;
+    done: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function isTodoId(value: unknown): value is number {
+    return (
+        typeof value === 'number' &&
+        Number.isSafeInteger(value) &&
+        value >= MIN_TODO_ID &&
+        value <= MAX_TODO_ID
+    );
 }
 
 function isTodoItem(value: unknown): value is TodoItem {
-    if (typeof value !== 'object' || value === null || !('todo' in value)) {
+    if (!isRecord(value)) {
         return false;
     }
 
-    const { todo } = value;
+    const { id, todo, done } = value;
 
     return (
-        typeof todo === 'string' && todo.length >= TODO_MIN_LENGTH && todo.length <= TODO_MAX_LENGTH
+        isTodoId(id) &&
+        typeof todo === 'string' &&
+        todo.length >= TODO_MIN_LENGTH &&
+        todo.length <= TODO_MAX_LENGTH &&
+        typeof done === 'boolean'
     );
 }
 
@@ -35,14 +56,20 @@ function parseJson(content: string): unknown {
     }
 }
 
-function parseTodos(content: string): string[] {
+function parseTodos(content: string): TodoItem[] {
     const value = parseJson(content);
 
-    if (!Array.isArray(value) || !value.every((item) => isTodoItem(item))) {
-        throw new Error('Invalid todo list');
+    if (!Array.isArray(value)) {
+        throw new TypeError('Invalid todo list');
     }
 
-    return value.map((item) => item.todo);
+    return value.map((item) => {
+        if (!isTodoItem(item)) {
+            throw new TypeError('Invalid todo list');
+        }
+
+        return item;
+    });
 }
 
 function errorMessage(error: unknown): string {
@@ -64,7 +91,7 @@ function asTodoReadError(error: unknown): Error {
     return wrapped;
 }
 
-export function readTodos(url: string): Promise<string[]> {
+export function readTodos(url: string): Promise<TodoItem[]> {
     return fetch(url, {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),

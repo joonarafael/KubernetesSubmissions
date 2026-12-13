@@ -1,7 +1,7 @@
 import { type CachedImage, imageDirectory, imageMaxAgeMs } from './image-file.js';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
+import { type TodoItem, readTodos, todoBackendUrl, todoErrorMessage } from './todos.js';
 import { cacheErrorMessage, createImageCache, pictureUrl } from './image-cache.js';
-import { readTodos, todoBackendUrl, todoErrorMessage } from './todos.js';
 import { renderFailurePage, renderIndexPage } from './page.js';
 
 const MAX_PORT = 65_535;
@@ -76,7 +76,11 @@ function redirect(response: ServerResponse, location: string): void {
     response.end('See other\n');
 }
 
-function sendPage(response: ServerResponse, todos: readonly string[], unavailable: boolean): void {
+function sendPage(
+    response: ServerResponse,
+    todos: readonly TodoItem[],
+    unavailable: boolean,
+): void {
     sendHtml(response, renderIndexPage(todos, unavailable));
 }
 
