@@ -1,5 +1,4 @@
-# Apply from the repository root, with the ping-pong deployment:
-#   kubectl apply -f ping_pong/manifests/healthcheckpolicy.yaml
+# Apply with the ping-pong rollout.
 # The load balancer probes /health. Probing / would record a ping on every check.
 apiVersion: networking.gke.io/v1
 kind: HealthCheckPolicy

@@ -1,5 +1,3 @@
-# Apply from the repository root:
-#   kubectl apply -f ping_pong/manifests/service.yaml
 # The Gateway load balancer is the public entrypoint. ClusterIP is only
 # reachable inside the cluster and from that load balancer.
 apiVersion: v1

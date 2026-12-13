@@ -1,5 +1,3 @@
-# Apply from the repository root:
-#   kubectl apply -f ping_pong/manifests/configmap.yaml
 apiVersion: v1
 kind: ConfigMap
 metadata:

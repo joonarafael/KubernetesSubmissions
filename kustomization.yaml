@@ -1,8 +1,6 @@
 # The course project: todo app, todo API, Postgres, the hourly Wikipedia todo,
 # and the daily database backup.
 # Image names in the manifests are placeholders. This file is what the cluster pulls.
-# From the repository root, against the current kubectl context:
-#   kubectl apply -k .
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
