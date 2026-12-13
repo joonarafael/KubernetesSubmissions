@@ -1,3 +1,5 @@
+import type { TodoItem } from './todos.js';
+
 const TODO_MAX_LENGTH = 140;
 const EMPTY_LENGTH = 0;
 const HTML_ESCAPE = /[&<>"']/gu;
@@ -61,14 +63,55 @@ const INDEX_PAGE = `<!DOCTYPE html>
     text-align: left;
   }
   .todos li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
     margin: 0.75rem 0;
-    padding: 1rem 1.1rem;
-    background: #f7f7f7;
-    border-left: 4px solid #43a047;
+    padding: 0.85rem 1rem;
+    background: #ffffff;
+    border-left: 0.4rem solid #43a047;
     border-radius: 0.35rem;
     box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  }
+  .todos li.is-done {
+    background: #f1f1f1;
+    border-left-color: #9e9e9e;
+  }
+  .todo-text {
+    flex: 1;
+    min-width: 0;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+  .todos li.is-done .todo-text {
+    color: #656565;
+  }
+  .mark-done {
+    margin: 0;
+    flex-shrink: 0;
+  }
+  .mark-done button {
+    padding: 0.45rem 0.85rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: #1c75d2;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .mark-done button:disabled {
+    opacity: 0.7;
+    cursor: wait;
+  }
+  .done-label {
+    flex-shrink: 0;
+    color: #2e7d32;
+    font-weight: 700;
+    white-space: nowrap;
   }
   .todo-status {
     max-width: 40rem;
@@ -112,6 +155,35 @@ __TODOS__
 <button class="shutdown" type="submit">Shut down</button>
 </form>
 </main>
+<script>
+const markDoneForms = document.querySelectorAll('form.mark-done');
+for (const form of markDoneForms) {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const button = form.querySelector('button');
+    if (button instanceof HTMLButtonElement) {
+      button.disabled = true;
+    }
+    fetch(form.action, {
+      method: 'PUT',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ done: true }),
+    }).then((response) => {
+      if (!response.ok) {
+        throw new Error('Mark done failed');
+      }
+      window.location.assign('/');
+    }).catch(() => {
+      if (button instanceof HTMLButtonElement) {
+        button.disabled = false;
+      }
+    });
+  });
+}
+</script>
 </body>
 </html>
 `;
@@ -128,7 +200,27 @@ function escapeHtml(value: string): string {
     return value.replaceAll(HTML_ESCAPE, (character) => HTML_ESCAPES[character] ?? character);
 }
 
-function todoSection(todos: readonly string[], unavailable: boolean): string {
+function todoClass(done: boolean): string {
+    if (done) {
+        return ' class="is-done"';
+    }
+
+    return '';
+}
+
+function todoControl(todo: TodoItem): string {
+    if (todo.done) {
+        return '<span class="done-label">Done</span>';
+    }
+
+    return `<form class="mark-done" action="/todos/${todo.id}" method="post"><button type="submit">Mark done</button></form>`;
+}
+
+function todoItem(todo: TodoItem): string {
+    return `<li${todoClass(todo.done)}><span class="todo-text">${escapeHtml(todo.todo)}</span>${todoControl(todo)}</li>`;
+}
+
+function todoSection(todos: readonly TodoItem[], unavailable: boolean): string {
     if (unavailable) {
         return '<p class="todo-status">Todos are not available</p>';
     }
@@ -137,7 +229,7 @@ function todoSection(todos: readonly string[], unavailable: boolean): string {
         return '<p class="todo-status">No todos yet</p>';
     }
 
-    const items = todos.map((todo) => `<li>${escapeHtml(todo)}</li>`).join('\n');
+    const items = todos.map((todo) => todoItem(todo)).join('\n');
 
     return `<ul class="todos">\n${items}\n</ul>`;
 }
@@ -186,7 +278,7 @@ const FAILURE_PAGE = `<!DOCTYPE html>
 </html>
 `;
 
-export function renderIndexPage(todos: readonly string[], unavailable: boolean): string {
+export function renderIndexPage(todos: readonly TodoItem[], unavailable: boolean): string {
     return INDEX_PAGE.replace('__TODOS__', () => todoSection(todos, unavailable));
 }
 

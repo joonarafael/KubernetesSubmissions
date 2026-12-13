@@ -1,21 +1,27 @@
+import {
+    FORM_MEDIA_TYPE,
+    HTTP_BAD_REQUEST,
+    HTTP_CREATED,
+    HTTP_INTERNAL_SERVER_ERROR,
+    HTTP_NOT_FOUND,
+    HTTP_OK,
+    JSON_MEDIA_TYPE,
+    discardBody,
+    errorMessage,
+    mediaType,
+    redirect,
+    sendJson,
+    sendText,
+} from './http.js';
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { type TodoItem, addTodo, isTodoInputError, listTodos, todoInputError } from './todos.js';
 import { closeDatabase, openDatabase } from './database.js';
 import { readBody } from './body.js';
+import { tryUpdateTodo } from './update.js';
 
 const DEFAULT_PORT = 8080;
 const MAX_PORT = 65_535;
-const HTTP_OK = 200;
-const HTTP_CREATED = 201;
-const HTTP_SEE_OTHER = 303;
-const HTTP_BAD_REQUEST = 400;
-const HTTP_NOT_FOUND = 404;
-const HTTP_INTERNAL_SERVER_ERROR = 500;
 const TODOS_PATH = '/todos';
-const JSON_MEDIA_TYPE = 'application/json';
-const FORM_MEDIA_TYPE = 'application/x-www-form-urlencoded';
-const HEADER_SEPARATOR = ';';
-const HEADER_START = 0;
 
 function parsePort(value: string | undefined): number {
     if (typeof value !== 'string' || value === '') {
@@ -41,29 +47,6 @@ function requestPath(url = '/'): string {
     } catch {
         return '';
     }
-}
-
-function mediaType(header: string | undefined): string {
-    if (typeof header !== 'string' || header === '') {
-        return '';
-    }
-
-    const separatorIndex = header.indexOf(HEADER_SEPARATOR);
-    let raw = header;
-
-    if (separatorIndex >= HEADER_START) {
-        raw = header.slice(HEADER_START, separatorIndex);
-    }
-
-    return raw.trim().toLowerCase();
-}
-
-function errorMessage(error: unknown): string {
-    if (error instanceof Error) {
-        return error.message;
-    }
-
-    return 'Unknown error';
 }
 
 function isTodoBody(value: unknown): value is { todo: unknown } {
@@ -110,35 +93,6 @@ function todoText(contentType: string | undefined, body: string): string {
     }
 
     throw todoInputError('Invalid request body');
-}
-
-function sendText(response: ServerResponse, status: number, body: string): void {
-    response.writeHead(status, {
-        'cache-control': 'no-store',
-        'content-type': 'text/plain; charset=utf-8',
-    });
-    response.end(body);
-}
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-    response.writeHead(status, {
-        'cache-control': 'no-store',
-        'content-type': 'application/json; charset=utf-8',
-    });
-    response.end(`${JSON.stringify(body)}\n`);
-}
-
-function redirect(response: ServerResponse, location: string): void {
-    response.writeHead(HTTP_SEE_OTHER, {
-        'cache-control': 'no-store',
-        'content-type': 'text/plain; charset=utf-8',
-        location,
-    });
-    response.end('See other\n');
-}
-
-function discardBody(request: IncomingMessage): void {
-    request.resume();
 }
 
 function logTodoRequest(outcome: string, detail: string): void {
@@ -230,9 +184,11 @@ function createTodo(request: IncomingMessage, response: ServerResponse): void {
         });
 }
 
-function handleRequest(request: IncomingMessage, response: ServerResponse): void {
-    const pathName = requestPath(request.url);
-
+function routeRequest(
+    request: IncomingMessage,
+    response: ServerResponse,
+    pathName: string,
+): boolean {
     if (pathName === TODOS_PATH && request.method === 'GET') {
         discardBody(request);
         listTodos().then(
@@ -244,12 +200,22 @@ function handleRequest(request: IncomingMessage, response: ServerResponse): void
             },
         );
 
-        return;
+        return true;
     }
 
     if (pathName === TODOS_PATH && request.method === 'POST') {
         createTodo(request, response);
 
+        return true;
+    }
+
+    return tryUpdateTodo(request, response, pathName);
+}
+
+function handleRequest(request: IncomingMessage, response: ServerResponse): void {
+    const pathName = requestPath(request.url);
+
+    if (routeRequest(request, response, pathName)) {
         return;
     }
 
