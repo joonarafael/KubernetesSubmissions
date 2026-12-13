@@ -32,7 +32,7 @@ resources:
 images:
   - name: PROJECT/TODO_APP
     newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app
-    newTag: '2.6'
+    newTag: '2.7'
   - name: PROJECT/TODO_BACKEND
     newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backend
     newTag: '2.10'

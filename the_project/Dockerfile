@@ -1,7 +1,7 @@
 # Image is published in Artifact Registry. Build and push from the repository root:
-#   docker build -f the_project/Dockerfile -t todo-app:2.6 .
-#   docker tag todo-app:2.6 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app:2.6
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app:2.6
+#   docker build -f the_project/Dockerfile -t todo-app:2.7 .
+#   docker tag todo-app:2.7 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app:2.7
+#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app:2.7
 FROM node:26-alpine AS build
 
 WORKDIR /app
