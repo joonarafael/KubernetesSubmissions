@@ -9,3 +9,6 @@ data:
   POSTGRES_PORT: '5432'
   POSTGRES_USER: todo
   POSTGRES_DB: todos
+  # Helm release my-nats in namespace nats. Core NATS is at-most-once:
+  # a missing event is acceptable, a duplicate chat message is not.
+  NATS_URL: nats://my-nats.nats.svc.cluster.local:4222

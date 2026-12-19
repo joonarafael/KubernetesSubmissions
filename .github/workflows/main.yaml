@@ -7,6 +7,7 @@ on:
     paths:
       - the_project/**
       - todo_backend/**
+      - broadcaster/**
       - kustomization.yaml
       - kustomizeconfig.yaml
       - package.json
@@ -77,6 +78,7 @@ jobs:
             echo "TODO_BACKEND=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend:$tag"
             echo "WIKIPEDIA_TODO=$REGISTRY/$PROJECT_ID/$REPOSITORY/wikipedia-todo:$tag"
             echo "TODO_BACKUP=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backup:$tag"
+            echo "TODO_BROADCASTER=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster:$tag"
           } | tee -a "$GITHUB_ENV"
 
       - name: Build Images
@@ -85,6 +87,7 @@ jobs:
           docker build --file todo_backend/Dockerfile --tag "$TODO_BACKEND" .
           docker build --file the_project/cron/Dockerfile --tag "$WIKIPEDIA_TODO" .
           docker build --file the_project/backup/Dockerfile --tag "$TODO_BACKUP" .
+          docker build --file broadcaster/Dockerfile --tag "$TODO_BROADCASTER" .
 
       - name: Publish Images
         run: |
@@ -92,12 +95,21 @@ jobs:
           docker push "$TODO_BACKEND"
           docker push "$WIKIPEDIA_TODO"
           docker push "$TODO_BACKUP"
+          docker push "$TODO_BROADCASTER"
 
       - name: Set Up Kustomize
         uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
         with:
           kustomize-version: 5.6.0
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install NATS
+        run: |
+          helm repo add nats https://nats-io.github.io/k8s/helm/charts/
+          helm repo update
+          helm upgrade --install my-nats nats/nats \
+            --namespace nats \
+            --create-namespace
 
       - name: Deploy Resources
         run: |
@@ -111,12 +123,14 @@ jobs:
             "PROJECT/TODO_APP=$TODO_APP" \
             "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
             "PROJECT/WIKIPEDIA_TODO=$WIKIPEDIA_TODO" \
-            "PROJECT/TODO_BACKUP=$TODO_BACKUP"
+            "PROJECT/TODO_BACKUP=$TODO_BACKUP" \
+            "PROJECT/TODO_BROADCASTER=$TODO_BROADCASTER"
 
           kustomize build . | kubectl apply -f -
 
           kubectl rollout status statefulset/todo-db -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
           kubectl rollout status deployment/todo-backend -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
           kubectl rollout status deployment/todo-app -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          kubectl rollout status deployment/todo-broadcaster -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
 
           kubectl get services -n "$DEPLOY_NAMESPACE" -o wide
