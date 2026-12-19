@@ -1,0 +1,29 @@
+# Local k3d entrypoint for production. Traefik already listens on the cluster.
+# /todos is the todo API. / is the todo app, including /image.
+# A longer path prefix wins, so /todos is not swallowed by /.
+#   curl -H 'Host: production.local' http://172.21.0.2/
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: project
+  namespace: production
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: production.local
+      http:
+        paths:
+          - path: /todos
+            pathType: Prefix
+            backend:
+              service:
+                name: todo-backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: todo-app
+                port:
+                  number: 8080

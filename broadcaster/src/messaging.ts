@@ -2,8 +2,8 @@ import { type NatsConnection, type Subscription, connect } from '@nats-io/transp
 import { type TodoEvent, eventMessage, parseTodoEvent } from './event.js';
 import { forwardMessage } from './forward.js';
 
-const TODO_SUBJECT = 'todos';
-const QUEUE_GROUP = 'broadcaster';
+const DEFAULT_TODO_SUBJECT = 'todos';
+const DEFAULT_QUEUE_GROUP = 'broadcaster';
 const INITIAL_RETRY_DELAY_MS = 1000;
 const MAX_RETRY_DELAY_MS = 5000;
 const RETRY_BACKOFF_FACTOR = 2;
@@ -17,6 +17,9 @@ const runtime: MessagingRuntime = {};
 let stopping = false;
 let receiverUrl = '';
 let natsUrl = '';
+let shouldForward = true;
+let todoSubject = DEFAULT_TODO_SUBJECT;
+let queueGroup = DEFAULT_QUEUE_GROUP;
 
 function errorMessage(error: unknown): string {
     if (error instanceof Error) {
@@ -31,6 +34,16 @@ function podName(): string {
 
     if (typeof value !== 'string' || value === '') {
         return 'broadcaster';
+    }
+
+    return value;
+}
+
+function configuredText(name: string, fallback: string): string {
+    const value = process.env[name];
+
+    if (typeof value !== 'string' || value === '') {
+        return fallback;
     }
 
     return value;
@@ -77,6 +90,11 @@ function handleTodoMessage(data: unknown): Promise<void> {
     const name = podName();
 
     console.log(`Received ${todoEvent.action} todo ${todoEvent.id} on ${name}`);
+    console.log(message);
+
+    if (!shouldForward) {
+        return Promise.resolve();
+    }
 
     return forwardMessage(receiverUrl, message).then(
         () => {
@@ -122,13 +140,13 @@ function clearMessaging(): void {
 }
 
 function attachConnection(connection: NatsConnection): void {
-    const subscription = connection.subscribe(TODO_SUBJECT, { queue: QUEUE_GROUP });
+    const subscription = connection.subscribe(todoSubject, { queue: queueGroup });
 
     runtime.connection = connection;
     runtime.subscription = subscription;
 
     console.log(`Connected to NATS ${connection.getServer()}`);
-    console.log(`Subscribed to ${TODO_SUBJECT} in queue ${QUEUE_GROUP}`);
+    console.log(`Subscribed to ${todoSubject} in queue ${queueGroup}`);
 
     consumeTodos(subscription);
 }
@@ -184,9 +202,12 @@ function connectMessaging(url: string, delayMs: number): Promise<void> {
         });
 }
 
-export function startMessaging(url: string, messageUrl: string): void {
+export function startMessaging(url: string, messageUrl: string, forward: boolean): void {
     natsUrl = url;
     receiverUrl = messageUrl;
+    shouldForward = forward;
+    todoSubject = configuredText('TODO_SUBJECT', DEFAULT_TODO_SUBJECT);
+    queueGroup = configuredText('QUEUE_GROUP', DEFAULT_QUEUE_GROUP);
 
     connectMessaging(natsUrl, INITIAL_RETRY_DELAY_MS).catch((error: unknown) => {
         console.log(`Failed to start NATS connection: ${errorMessage(error)}`);

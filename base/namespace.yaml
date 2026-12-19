@@ -1,0 +1,6 @@
+# Created with the rest of the project. The overlay namespace field
+# rewrites this name to staging or production.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project

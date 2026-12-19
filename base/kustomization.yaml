@@ -1,0 +1,31 @@
+# Shared GitOps source for the course project: todo app, todo API, Postgres,
+# the hourly Wikipedia todo, and the broadcaster.
+# Staging and production overlays set the namespace, image tags, and the
+# environment-specific pieces (ingress host, NATS subject, forwarding, backup).
+#
+# Secrets are applied outside ArgoCD:
+#   kubectl apply -n staging -f todo_backend/manifests/secret.yaml
+#   kubectl apply -n production -f todo_backend/manifests/secret.yaml
+#
+# GKE Gateway, HTTPRoute, and HealthCheckPolicy stay in the tree for a
+# cloud cluster. They are left out here so the local k3d sync can succeed.
+#
+# NATS is a Helm release, not part of this kustomization:
+#   helm upgrade --install my-nats nats/nats --namespace nats --create-namespace
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - todo-backend/configmap.yaml
+  - todo-backend/statefulset.yaml
+  - todo-backend/service.yaml
+  - todo-backend/deployment.yaml
+  - broadcaster/configmap.yaml
+  - broadcaster/service.yaml
+  - broadcaster/deployment.yaml
+  - todo-app/configmap.yaml
+  - todo-app/persistentvolumeclaim.yaml
+  - todo-app/service.yaml
+  - todo-app/deployment.yaml
+  - todo-app/cronjob.yaml

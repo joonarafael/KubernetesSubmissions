@@ -1,0 +1,97 @@
+name: Release Production
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-publish-release:
+    name: Build, Push, Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ssh-key: ${{ secrets.LOG_OUTPUT_DEPLOY_KEY }}
+          fetch-depth: 0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Form The Image Names
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "TODO_APP=ghcr.io/${owner}/todo-app:${GITHUB_REF_NAME}"
+            echo "TODO_BACKEND=ghcr.io/${owner}/todo-backend:${GITHUB_REF_NAME}"
+            echo "WIKIPEDIA_TODO=ghcr.io/${owner}/wikipedia-todo:${GITHUB_REF_NAME}"
+            echo "TODO_BACKUP=ghcr.io/${owner}/todo-backup:${GITHUB_REF_NAME}"
+            echo "TODO_BROADCASTER=ghcr.io/${owner}/todo-broadcaster:${GITHUB_REF_NAME}"
+          } | tee -a "$GITHUB_ENV"
+
+      - name: Build & Publish
+        run: |
+          docker build --file the_project/Dockerfile --tag "$TODO_APP" .
+          docker build --file todo_backend/Dockerfile --tag "$TODO_BACKEND" .
+          docker build --file the_project/cron/Dockerfile --tag "$WIKIPEDIA_TODO" .
+          docker build --file the_project/backup/Dockerfile --tag "$TODO_BACKUP" .
+          docker build --file broadcaster/Dockerfile --tag "$TODO_BROADCASTER" .
+          docker push "$TODO_APP"
+          docker push "$TODO_BACKEND"
+          docker push "$WIKIPEDIA_TODO"
+          docker push "$TODO_BACKUP"
+          docker push "$TODO_BROADCASTER"
+
+      - name: Set Up Kustomize
+        uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
+        with:
+          kustomize-version: 5.6.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Use The Published Images
+        working-directory: overlays/production
+        run: |
+          kustomize edit set image \
+            "PROJECT/TODO_APP=$TODO_APP" \
+            "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
+            "PROJECT/WIKIPEDIA_TODO=$WIKIPEDIA_TODO" \
+            "PROJECT/TODO_BACKUP=$TODO_BACKUP" \
+            "PROJECT/TODO_BROADCASTER=$TODO_BROADCASTER"
+
+      - name: Publish The Production Branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B production
+
+          git add overlays/production/kustomization.yaml
+
+          if git diff --cached --quiet; then
+            echo "No kustomization change to commit"
+          else
+            git commit -m "New production version released ${GITHUB_REF_NAME} [skip ci]"
+          fi
+
+          # The production branch is the tagged tree plus the image tags.
+          # A later tag is not a descendant of the previous production commit.
+          if git ls-remote --exit-code --heads origin production >/dev/null; then
+            git push --force-with-lease origin production
+          else
+            git push origin production
+          fi

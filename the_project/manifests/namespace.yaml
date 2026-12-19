@@ -1,6 +1,0 @@
-# Created with the rest of the project. Kustomize also rewrites this name
-# when the namespace in kustomization.yaml changes.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: project

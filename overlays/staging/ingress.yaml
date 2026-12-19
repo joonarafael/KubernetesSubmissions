@@ -1,16 +1,17 @@
-# Local k3d entrypoint. Traefik already listens on the cluster.
+# Local k3d entrypoint for staging. Traefik already listens on the cluster.
 # /todos is the todo API. / is the todo app, including /image.
 # A longer path prefix wins, so /todos is not swallowed by /.
-# Apply with the rest of the project, from the repository root.
+#   curl -H 'Host: staging.local' http://172.21.0.2/
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: project
-  namespace: project
+  namespace: staging
 spec:
   ingressClassName: traefik
   rules:
-    - http:
+    - host: staging.local
+      http:
         paths:
           - path: /todos
             pathType: Prefix
