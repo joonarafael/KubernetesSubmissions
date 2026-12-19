@@ -1,0 +1,16 @@
+# Apply with the rest of the project, from the repository root.
+# ClusterIP is only for probes. The broadcaster talks to NATS and MESSAGE_URL.
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-broadcaster
+  namespace: project
+spec:
+  type: ClusterIP
+  selector:
+    app: todo-broadcaster
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8080
+      targetPort: http

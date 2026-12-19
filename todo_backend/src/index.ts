@@ -16,6 +16,7 @@ import {
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 import { type TodoItem, addTodo, isTodoInputError, listTodos, todoInputError } from './todos.js';
 import { closeDatabase, openDatabase } from './database.js';
+import { closeMessaging, openMessaging } from './messages.js';
 import { readBody } from './body.js';
 import { tryUpdateTodo } from './update.js';
 
@@ -228,6 +229,8 @@ const server = createServer(handleRequest);
 
 await openDatabase();
 
+openMessaging();
+
 server.listen(port, '0.0.0.0', () => {
     const address = server.address();
     let boundPort = port;
@@ -241,6 +244,9 @@ server.listen(port, '0.0.0.0', () => {
 
 function shutdown(): void {
     server.close();
+    closeMessaging().catch((error: unknown) => {
+        console.log(`Failed to close NATS connection: ${errorMessage(error)}`);
+    });
     closeDatabase().catch((error: unknown) => {
         console.log(`Failed to close database connection: ${errorMessage(error)}`);
     });

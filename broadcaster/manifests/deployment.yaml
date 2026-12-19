@@ -1,0 +1,59 @@
+# Apply with the rest of the project, from the repository root.
+# PROJECT/TODO_BROADCASTER is replaced from kustomization.yaml.
+# Six replicas share one NATS queue group, so each todo event is forwarded once.
+# Install NATS first:
+#   helm upgrade --install my-nats nats/nats --namespace nats --create-namespace
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-broadcaster
+  namespace: project
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: todo-broadcaster
+  template:
+    metadata:
+      labels:
+        app: todo-broadcaster
+    spec:
+      containers:
+        - name: todo-broadcaster
+          image: PROJECT/TODO_BROADCASTER
+          imagePullPolicy: IfNotPresent
+          # Idle NATS subscriber peaks around 30Mi.
+          resources:
+            requests:
+              cpu: '10m'
+              memory: '32Mi'
+            limits:
+              cpu: '100m'
+              memory: '64Mi'
+          env:
+            - name: PORT
+              value: '8080'
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NATS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-broadcaster-config
+                  key: NATS_URL
+            - name: MESSAGE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-broadcaster-config
+                  key: MESSAGE_URL
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 3

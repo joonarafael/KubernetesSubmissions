@@ -1,0 +1,13 @@
+# Apply with the rest of the project, from the repository root.
+# MESSAGE_URL is a Generic webhook. The broadcaster POSTs:
+#   {"user":"bot","message":"A todo was created: ..."}
+# Point it at Discord, Slack, or Telegram by changing the URL and the payload
+# in the broadcaster if that service needs a different body.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-broadcaster-config
+  namespace: project
+data:
+  NATS_URL: nats://my-nats.nats.svc.cluster.local:4222
+  MESSAGE_URL: http://message-sink:8080/

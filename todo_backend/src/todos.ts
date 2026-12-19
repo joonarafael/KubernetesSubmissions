@@ -5,6 +5,7 @@ import {
     storeTodo,
     updateTodoDone,
 } from './database.js';
+import { publishTodoEvent } from './messages.js';
 
 const TODO_INPUT_ERROR = 'TodoInputError';
 const TODO_NOT_FOUND_ERROR = 'TodoNotFoundError';
@@ -60,7 +61,11 @@ export function addTodo(value: string): Promise<TodoItem> {
         throw todoInputError(`Todo must be ${TODO_MIN_LENGTH} to ${TODO_MAX_LENGTH} characters`);
     }
 
-    return storeTodo(todo).then((stored) => todoItem(stored));
+    return storeTodo(todo).then((stored) => {
+        const created = todoItem(stored);
+
+        return publishTodoEvent('created', created).then(() => created);
+    });
 }
 
 export function setTodoDone(id: number, done: boolean): Promise<TodoItem> {
@@ -69,7 +74,11 @@ export function setTodoDone(id: number, done: boolean): Promise<TodoItem> {
     }
 
     return updateTodoDone(id, done).then(
-        (updated) => todoItem(updated),
+        (updated) => {
+            const todo = todoItem(updated);
+
+            return publishTodoEvent('updated', todo).then(() => todo);
+        },
         (error: unknown) => {
             if (isMissingTodoError(error)) {
                 throw todoNotFoundError('Todo not found');

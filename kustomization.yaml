@@ -1,6 +1,8 @@
 # The course project: todo app, todo API, Postgres, the hourly Wikipedia todo,
-# and the daily database backup.
+# the daily database backup, and the todo broadcaster.
 # Image names in the manifests are placeholders. This file is what the cluster pulls.
+# NATS is a Helm release, not part of this kustomization:
+#   helm upgrade --install my-nats nats/nats --namespace nats --create-namespace
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
@@ -17,6 +19,9 @@ resources:
   - todo_backend/manifests/service.yaml
   - todo_backend/manifests/deployment.yaml
   - todo_backend/manifests/healthcheckpolicy.yaml
+  - broadcaster/manifests/configmap.yaml
+  - broadcaster/manifests/service.yaml
+  - broadcaster/manifests/deployment.yaml
   - the_project/manifests/configmap.yaml
   - the_project/manifests/persistentvolumeclaim.yaml
   - the_project/manifests/service.yaml
@@ -39,4 +44,7 @@ images:
     newTag: '2.9'
   - name: PROJECT/TODO_BACKUP
     newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backup
+    newTag: '1.0'
+  - name: PROJECT/TODO_BROADCASTER
+    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-broadcaster
     newTag: '1.0'
