@@ -5,6 +5,8 @@ on:
     branches:
       - master
     paths:
+      - base/**
+      - overlays/staging/**
       - the_project/**
       - todo_backend/**
       - broadcaster/**
@@ -72,25 +74,25 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Use The Published Images
+        working-directory: overlays/staging
         run: |
           kustomize edit set image \
             "PROJECT/TODO_APP=$TODO_APP" \
             "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
             "PROJECT/WIKIPEDIA_TODO=$WIKIPEDIA_TODO" \
-            "PROJECT/TODO_BACKUP=$TODO_BACKUP" \
             "PROJECT/TODO_BROADCASTER=$TODO_BROADCASTER"
 
-      - name: Commit kustomization.yaml
+      - name: Commit Staging kustomization.yaml
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add kustomization.yaml
+          git add overlays/staging/kustomization.yaml
 
           if git diff --cached --quiet; then
             echo "No kustomization change to commit"
             exit 0
           fi
 
-          git commit -m "New project version released ${GITHUB_SHA} [skip ci]"
+          git commit -m "New staging version released ${GITHUB_SHA} [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"

@@ -1,4 +1,5 @@
-# Apply with the rest of the project, from the repository root.
+# Shared todo API configuration. Overlays set TODO_SUBJECT so staging
+# and production do not share NATS messages.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -12,3 +13,4 @@ data:
   # Helm release my-nats in namespace nats. Core NATS is at-most-once:
   # a missing event is acceptable, a duplicate chat message is not.
   NATS_URL: nats://my-nats.nats.svc.cluster.local:4222
+  TODO_SUBJECT: todos

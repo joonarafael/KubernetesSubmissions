@@ -18,6 +18,22 @@ export function messageUrl(value: string | undefined): string {
     return requiredUrl(value);
 }
 
+export function forwardingEnabled(value: string | undefined): boolean {
+    if (typeof value !== 'string' || value === '') {
+        return true;
+    }
+
+    if (value === 'true') {
+        return true;
+    }
+
+    if (value === 'false') {
+        return false;
+    }
+
+    throw new Error(`Invalid FORWARD_MESSAGES "${value}". Expected true or false.`);
+}
+
 export function genericPayload(message: string): GenericPayload {
     return {
         message,

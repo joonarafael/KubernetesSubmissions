@@ -1,6 +1,6 @@
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
+import { forwardingEnabled, messageUrl } from './forward.js';
 import { isMessagingReady, startMessaging, stopMessaging } from './messaging.js';
-import { messageUrl } from './forward.js';
 
 const DEFAULT_PORT = 8080;
 const MAX_PORT = 65_535;
@@ -97,7 +97,13 @@ function stopProcess(): void {
 
 const port = parsePort(process.env.PORT);
 const natsUrl = requiredText('NATS_URL', process.env.NATS_URL);
-const receiverUrl = messageUrl(process.env.MESSAGE_URL);
+const shouldForward = forwardingEnabled(process.env.FORWARD_MESSAGES);
+let receiverUrl = '';
+
+if (shouldForward) {
+    receiverUrl = messageUrl(process.env.MESSAGE_URL);
+}
+
 const server = createServer(handleRequest);
 
 runtime.server = server;
@@ -110,11 +116,16 @@ server.listen(port, '0.0.0.0', () => {
         boundPort = address.port;
     }
 
-    console.log(`Message receiver ${receiverUrl}`);
+    if (shouldForward) {
+        console.log(`Message receiver ${receiverUrl}`);
+    } else {
+        console.log('Forwarding disabled; todo messages are logged only');
+    }
+
     console.log(`Server started in port ${boundPort}`);
 });
 
-startMessaging(natsUrl, receiverUrl);
+startMessaging(natsUrl, receiverUrl, shouldForward);
 
 process.on('SIGTERM', stopProcess);
 process.on('SIGINT', stopProcess);

@@ -1,0 +1,10 @@
+# Staging logs every todo message and does not POST to MESSAGE_URL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-broadcaster-config
+  namespace: project
+data:
+  FORWARD_MESSAGES: 'false'
+  TODO_SUBJECT: todos.staging
+  QUEUE_GROUP: broadcaster-staging

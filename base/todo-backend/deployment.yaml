@@ -87,6 +87,11 @@ spec:
                 configMapKeyRef:
                   name: todo-backend-config
                   key: NATS_URL
+            - name: TODO_SUBJECT
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-backend-config
+                  key: TODO_SUBJECT
           ports:
             - name: http
               containerPort: 8080

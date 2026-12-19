@@ -1,22 +1,45 @@
 # Apply after ArgoCD is installed:
 #   kubectl apply -n argocd -f application.yaml
-# This object is cluster config for ArgoCD. It is not part of the
-# project kustomization, so ArgoCD does not try to manage itself.
-# Path . is the repository root, where kustomization.yaml lives.
+# These objects are cluster config for ArgoCD. They are not part of the
+# project kustomizations, so ArgoCD does not try to manage itself.
+#
+# Staging follows master. Production follows the production branch, which
+# the tag workflow updates from each tagged commit.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: project
+  name: project-staging
   namespace: argocd
 spec:
   project: default
   source:
     repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
-    path: .
+    path: overlays/staging
     targetRevision: master
   destination:
     server: https://kubernetes.default.svc
-    namespace: project
+    namespace: staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: project-production
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
+    path: overlays/production
+    targetRevision: production
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: production
   syncPolicy:
     automated:
       prune: true

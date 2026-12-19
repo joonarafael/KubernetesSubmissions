@@ -1,6 +1,6 @@
 import { type NatsConnection, connect } from '@nats-io/transport-node';
 
-const TODO_SUBJECT = 'todos';
+const DEFAULT_TODO_SUBJECT = 'todos';
 const INITIAL_RETRY_DELAY_MS = 1000;
 const MAX_RETRY_DELAY_MS = 5000;
 const RETRY_BACKOFF_FACTOR = 2;
@@ -39,6 +39,16 @@ function natsUrl(): string {
 
     if (typeof value !== 'string') {
         return '';
+    }
+
+    return value;
+}
+
+function todoSubject(): string {
+    const value = process.env.TODO_SUBJECT;
+
+    if (typeof value !== 'string' || value === '') {
+        return DEFAULT_TODO_SUBJECT;
     }
 
     return value;
@@ -143,7 +153,7 @@ export function publishTodoEvent(action: TodoAction, todo: TodoSnapshot): Promis
     }
 
     try {
-        connection.publish(TODO_SUBJECT, JSON.stringify(todoEvent(action, todo)));
+        connection.publish(todoSubject(), JSON.stringify(todoEvent(action, todo)));
     } catch (error: unknown) {
         console.log(`Failed to publish ${action} todo ${todo.id}: ${errorMessage(error)}`);
 
