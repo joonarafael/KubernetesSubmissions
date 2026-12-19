@@ -1,7 +1,6 @@
 # Build from the repository root:
-#   docker build -f log_output/Dockerfile -t log-output:2.1 .
-#   docker tag log-output:2.1 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
+#   docker build -f log_output/Dockerfile -t ghcr.io/joonarafael/log-output:2.1 .
+#   k3d image import ghcr.io/joonarafael/log-output:2.1 -c k3s-default
 FROM node:26-alpine AS build
 
 WORKDIR /app

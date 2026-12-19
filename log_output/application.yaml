@@ -1,0 +1,24 @@
+# Apply after ArgoCD is installed:
+#   kubectl apply -n argocd -f log_output/application.yaml
+# This object is cluster config for ArgoCD. It is not part of the
+# log-output kustomization, so ArgoCD does not try to manage itself.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: log-output
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
+    path: log_output
+    targetRevision: master
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: exercises
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
