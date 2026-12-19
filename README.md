@@ -377,6 +377,38 @@ sum(kube_pod_info{namespace="prometheus", created_by_kind="StatefulSet"})
 
 ---
 
+## Exercise 4.7 — Baby steps to GitOps
+
+Log-output is deployed by ArgoCD from `log_output/` on `master`. A push that touches the app starts build & deploy to GHCR.
+ArgoCD then pulls the new desired state.
+
+The image lives on GHCR so the local k3d cluster can pull it. Artifact Registry stays private, and GKE is not required/used for this exercise.
+
+```bash
+# Tools used on this machine
+kustomize version    # v5.8.3 in ~/.local/bin
+argocd version --client
+
+# ArgoCD on the local cluster
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+kubectl patch svc argocd-server -n argocd -p '{"spec": {"type": "LoadBalancer"}}'
+kubectl apply -n argocd -f log_output/application.yaml
+
+# UI. k3d already binds host ports 80/443 for Traefik, so the
+# ArgoCD LoadBalancer stays Pending. Port-forward instead.
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+# admin password:
+kubectl get -n argocd secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+
+# Local image, until GHCR has a public tag
+docker build -f log_output/Dockerfile -t ghcr.io/joonarafael/log-output:2.1 .
+k3d image import ghcr.io/joonarafael/log-output:2.1 -c k3s-default
+kubectl apply -k log_output
+```
+
+---
+
 ## Local environment (this machine)
 
 | Tool             | Version (when documented) |
@@ -384,5 +416,7 @@ sum(kube_pod_info{namespace="prometheus", created_by_kind="StatefulSet"})
 | k3d              | v5.9.0                    |
 | kubectl client   | v1.37.2                   |
 | k3s (in cluster) | v1.35.5+k3s1              |
+| kustomize        | v5.8.3                    |
+| Argo CD CLI      | v3.6.7                    |
 
 **Cluster `k3s-default`** was running with Traefik, CoreDNS, and a `hashgenerator-dep` deployment.

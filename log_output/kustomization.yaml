@@ -1,0 +1,17 @@
+# GitOps source for the log-output application.
+# GitHub Actions rewrites the image tag after each published build.
+# ArgoCD watches this directory on master and applies the result.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: exercises
+
+resources:
+  - manifests/configmap.yaml
+  - manifests/deployment.yaml
+  - manifests/service.yaml
+
+images:
+  - name: PROJECT/IMAGE
+    newName: ghcr.io/joonarafael/log-output
+    newTag: '2.1'

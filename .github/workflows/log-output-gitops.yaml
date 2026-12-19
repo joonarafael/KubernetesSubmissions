@@ -1,0 +1,68 @@
+name: Release Log Output
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - log_output/**
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - .github/workflows/log-output-gitops.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-log-output-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: log-output
+
+jobs:
+  build-publish-release:
+    name: Build, Push, Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Form The Image Name
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "IMAGE=ghcr.io/${owner}/${IMAGE_NAME}:${GITHUB_SHA}" | tee -a "$GITHUB_ENV"
+
+      - name: Build & Publish
+        run: |
+          docker build --file log_output/Dockerfile --tag "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Set Up Kustomize
+        uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
+        with:
+          kustomize-version: 5.6.0
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Use The Published Image
+        working-directory: log_output
+        run: kustomize edit set image "PROJECT/IMAGE=$IMAGE"
+
+      - name: Commit kustomization.yaml
+        uses: EndBug/add-and-commit@cc9c08ba6c8df3b93a8f2db63e89b98368ae2ae8 # v11.1.1
+        with:
+          add: log_output/kustomization.yaml
+          message: New log-output version released ${{ github.sha }} [skip ci]
+          default_author: github_actions

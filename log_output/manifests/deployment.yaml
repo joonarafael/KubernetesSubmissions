@@ -1,4 +1,5 @@
-# Image is published in Artifact Registry.
+# Image name is a Kustomize placeholder. log_output/kustomization.yaml
+# replaces PROJECT/IMAGE with the published tag.
 # The log file is shared only by the writer and reader in this pod.
 apiVersion: apps/v1
 kind: Deployment
@@ -25,7 +26,7 @@ spec:
             name: log-output-config
       containers:
         - name: log-writer
-          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
+          image: PROJECT/IMAGE
           imagePullPolicy: IfNotPresent
           command:
             - node
@@ -37,7 +38,7 @@ spec:
             - name: log-data
               mountPath: /usr/src/app/files
         - name: log-reader
-          image: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/log-output:2.1
+          image: PROJECT/IMAGE
           imagePullPolicy: IfNotPresent
           command:
             - node
