@@ -3,13 +3,11 @@ name: Release Project
 on:
   push:
     branches:
-      - '**'
+      - master
     paths:
       - the_project/**
       - todo_backend/**
       - broadcaster/**
-      - kustomization.yaml
-      - kustomizeconfig.yaml
       - package.json
       - package-lock.json
       - tsconfig.base.json
@@ -18,79 +16,49 @@ on:
 
 permissions:
   contents: read
-  id-token: write
+  packages: write
 
 concurrency:
   group: release-project-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  PROJECT_ID: ${{ secrets.GKE_PROJECT }}
-  GKE_CLUSTER: dwk-cluster
-  GKE_ZONE: europe-north1-b
-  REGISTRY: europe-north1-docker.pkg.dev
-  REPOSITORY: dwk
-  BRANCH: ${{ github.ref_name }}
-  DEPLOY_NAMESPACE: ${{ github.ref_name == 'master' && 'project' || github.ref_name }}
-  ROLLOUT_STATUS_TIMEOUT: 300s
-
 jobs:
-  build-publish-deploy:
-    name: Build, Publish and Deploy
+  build-publish-release:
+    name: Build, Push, Release
     runs-on: ubuntu-latest
-
     timeout-minutes: 30
-
-    environment: ${{ github.ref_name == 'master' && 'GKE_PROJECT' || 'GKE_BRANCH' }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Authenticate With Google Cloud
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
-          workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ secrets.SERVICE_ACCOUNT }}
-          project_id: ${{ secrets.GKE_PROJECT }}
+          ssh-key: ${{ secrets.LOG_OUTPUT_DEPLOY_KEY }}
 
-      - name: Set up Cloud SDK
-        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-
-      - name: Use gcloud CLI
-        run: gcloud info
-
-      - name: Get GKE credentials
-        uses: google-github-actions/get-gke-credentials@3da1e46a907576cefaa90c484278bb5b259dd395 # v3.0.0
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          cluster_name: ${{ env.GKE_CLUSTER }}
-          project_id: ${{ env.PROJECT_ID }}
-          location: ${{ env.GKE_ZONE }}
-
-      - name: Configure Docker for Artifact Registry
-        run: gcloud auth configure-docker "$REGISTRY" --quiet
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Form The Image Names
         run: |
-          tag="${BRANCH//\//-}-$GITHUB_SHA"
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
           {
-            echo "TODO_APP=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-app:$tag"
-            echo "TODO_BACKEND=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backend:$tag"
-            echo "WIKIPEDIA_TODO=$REGISTRY/$PROJECT_ID/$REPOSITORY/wikipedia-todo:$tag"
-            echo "TODO_BACKUP=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-backup:$tag"
-            echo "TODO_BROADCASTER=$REGISTRY/$PROJECT_ID/$REPOSITORY/todo-broadcaster:$tag"
+            echo "TODO_APP=ghcr.io/${owner}/todo-app:${GITHUB_SHA}"
+            echo "TODO_BACKEND=ghcr.io/${owner}/todo-backend:${GITHUB_SHA}"
+            echo "WIKIPEDIA_TODO=ghcr.io/${owner}/wikipedia-todo:${GITHUB_SHA}"
+            echo "TODO_BACKUP=ghcr.io/${owner}/todo-backup:${GITHUB_SHA}"
+            echo "TODO_BROADCASTER=ghcr.io/${owner}/todo-broadcaster:${GITHUB_SHA}"
           } | tee -a "$GITHUB_ENV"
 
-      - name: Build Images
+      - name: Build & Publish
         run: |
           docker build --file the_project/Dockerfile --tag "$TODO_APP" .
           docker build --file todo_backend/Dockerfile --tag "$TODO_BACKEND" .
           docker build --file the_project/cron/Dockerfile --tag "$WIKIPEDIA_TODO" .
           docker build --file the_project/backup/Dockerfile --tag "$TODO_BACKUP" .
           docker build --file broadcaster/Dockerfile --tag "$TODO_BROADCASTER" .
-
-      - name: Publish Images
-        run: |
           docker push "$TODO_APP"
           docker push "$TODO_BACKEND"
           docker push "$WIKIPEDIA_TODO"
@@ -103,22 +71,8 @@ jobs:
           kustomize-version: 5.6.0
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install NATS
+      - name: Use The Published Images
         run: |
-          helm repo add nats https://nats-io.github.io/k8s/helm/charts/
-          helm repo update
-          helm upgrade --install my-nats nats/nats \
-            --namespace nats \
-            --create-namespace
-
-      - name: Deploy Resources
-        run: |
-          kubectl create namespace "$DEPLOY_NAMESPACE" || true
-
-          kubectl config set-context --current --namespace="$DEPLOY_NAMESPACE"
-
-          kustomize edit set namespace "$DEPLOY_NAMESPACE"
-
           kustomize edit set image \
             "PROJECT/TODO_APP=$TODO_APP" \
             "PROJECT/TODO_BACKEND=$TODO_BACKEND" \
@@ -126,11 +80,17 @@ jobs:
             "PROJECT/TODO_BACKUP=$TODO_BACKUP" \
             "PROJECT/TODO_BROADCASTER=$TODO_BROADCASTER"
 
-          kustomize build . | kubectl apply -f -
+      - name: Commit kustomization.yaml
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          kubectl rollout status statefulset/todo-db -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-backend -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-app -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
-          kubectl rollout status deployment/todo-broadcaster -n "$DEPLOY_NAMESPACE" --timeout=${{ env.ROLLOUT_STATUS_TIMEOUT }}
+          git add kustomization.yaml
 
-          kubectl get services -n "$DEPLOY_NAMESPACE" -o wide
+          if git diff --cached --quiet; then
+            echo "No kustomization change to commit"
+            exit 0
+          fi
+
+          git commit -m "New project version released ${GITHUB_SHA} [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

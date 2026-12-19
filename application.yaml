@@ -1,0 +1,25 @@
+# Apply after ArgoCD is installed:
+#   kubectl apply -n argocd -f application.yaml
+# This object is cluster config for ArgoCD. It is not part of the
+# project kustomization, so ArgoCD does not try to manage itself.
+# Path . is the repository root, where kustomization.yaml lives.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: project
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
+    path: .
+    targetRevision: master
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: project
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -1,8 +1,7 @@
 # Daily pg_dump of the todo database, uploaded to Cloud Storage.
-# Image is published in Artifact Registry. Build and push from the repository root:
-#   docker build -f the_project/backup/Dockerfile -t todo-backup:1.0 .
-#   docker tag todo-backup:1.0 europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backup:1.0
-#   docker push europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backup:1.0
+# Build from the repository root:
+#   docker build -f the_project/backup/Dockerfile -t ghcr.io/joonarafael/todo-backup:4.8 .
+#   k3d image import ghcr.io/joonarafael/todo-backup:4.8 -c k3s-default
 FROM postgres:18.6
 
 USER root

@@ -7,11 +7,11 @@ kind: Kustomization
 namespace: exercises
 
 resources:
-- manifests/configmap.yaml
-- manifests/deployment.yaml
-- manifests/service.yaml
+  - manifests/configmap.yaml
+  - manifests/deployment.yaml
+  - manifests/service.yaml
 
 images:
-- name: PROJECT/IMAGE
-  newName: ghcr.io/joonarafael/log-output
-  newTag: 5d064188ad6a79358e478e1cf6ef743f396539c6
+  - name: PROJECT/IMAGE
+    newName: ghcr.io/joonarafael/log-output
+    newTag: 5d064188ad6a79358e478e1cf6ef743f396539c6

@@ -1,4 +1,5 @@
-# Apply with the rest of the project, from the repository root.
+# GKE HealthCheckPolicy. Left out of the GitOps kustomization: k3d has no
+# networking.gke.io CRD, and ArgoCD sync would fail.
 # The load balancer probes /todos. Probing / returns 404, so the backend
 # would be marked unhealthy and the todo API would not receive traffic.
 apiVersion: networking.gke.io/v1

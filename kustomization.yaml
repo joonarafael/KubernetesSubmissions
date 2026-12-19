@@ -1,6 +1,12 @@
-# The course project: todo app, todo API, Postgres, the hourly Wikipedia todo,
-# the daily database backup, and the todo broadcaster.
-# Image names in the manifests are placeholders. This file is what the cluster pulls.
+# GitOps source for the course project: todo app, todo API, Postgres,
+# the hourly Wikipedia todo, the daily database backup, and the broadcaster.
+# GitHub Actions rewrites the image tags after each published build.
+# ArgoCD watches this file on master and applies the result.
+#
+# GKE Gateway, HTTPRoute, and HealthCheckPolicy stay in the tree for a
+# cloud cluster. They are left out here so the local k3d sync can succeed.
+# Traefik Ingress is the local entrypoint.
+#
 # NATS is a Helm release, not part of this kustomization:
 #   helm upgrade --install my-nats nats/nats --namespace nats --create-namespace
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -18,7 +24,6 @@ resources:
   - todo_backend/manifests/statefulset.yaml
   - todo_backend/manifests/service.yaml
   - todo_backend/manifests/deployment.yaml
-  - todo_backend/manifests/healthcheckpolicy.yaml
   - broadcaster/manifests/configmap.yaml
   - broadcaster/manifests/service.yaml
   - broadcaster/manifests/deployment.yaml
@@ -29,22 +34,21 @@ resources:
   - the_project/manifests/cronjob.yaml
   - the_project/manifests/backup-serviceaccount.yaml
   - the_project/manifests/backup-cronjob.yaml
-  - the_project/manifests/gateway.yaml
-  - the_project/manifests/httproute.yaml
+  - the_project/manifests/ingress.yaml
 
 images:
   - name: PROJECT/TODO_APP
-    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-app
-    newTag: '2.7'
+    newName: ghcr.io/joonarafael/todo-app
+    newTag: '4.8'
   - name: PROJECT/TODO_BACKEND
-    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backend
-    newTag: '2.10'
+    newName: ghcr.io/joonarafael/todo-backend
+    newTag: '4.8'
   - name: PROJECT/WIKIPEDIA_TODO
-    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/wikipedia-todo
-    newTag: '2.9'
+    newName: ghcr.io/joonarafael/wikipedia-todo
+    newTag: '4.8'
   - name: PROJECT/TODO_BACKUP
-    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-backup
-    newTag: '1.0'
+    newName: ghcr.io/joonarafael/todo-backup
+    newTag: '4.8'
   - name: PROJECT/TODO_BROADCASTER
-    newName: europe-north1-docker.pkg.dev/project-7dd55253-1ffb-44d9-8de/dwk/todo-broadcaster
-    newTag: '1.0'
+    newName: ghcr.io/joonarafael/todo-broadcaster
+    newTag: '4.8'
