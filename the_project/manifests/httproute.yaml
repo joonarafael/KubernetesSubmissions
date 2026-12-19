@@ -1,4 +1,4 @@
-# Apply with the rest of the project, from the repository root.
+# GKE HTTPRoute. Left out of the GitOps kustomization so local k3d can sync.
 # /todos is the todo API. / is the todo app, including /image.
 # A longer path prefix wins, so /todos is not swallowed by /.
 apiVersion: gateway.networking.k8s.io/v1
