@@ -3,8 +3,9 @@
 # These objects are cluster config for ArgoCD. They are not part of the
 # project kustomizations, so ArgoCD does not try to manage itself.
 #
-# Staging follows master. Production follows the production branch, which
-# the tag workflow updates from each tagged commit.
+# Both environments follow master of the manifests repository.
+# Staging image tags change on every project commit to master.
+# Production image tags change when the code repository is tagged.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -13,7 +14,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
+    repoURL: https://github.com/joonarafael/KubernetesSubmissionsManifests.git
     path: overlays/staging
     targetRevision: master
   destination:
@@ -34,9 +35,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/joonarafael/KubernetesSubmissions.git
+    repoURL: https://github.com/joonarafael/KubernetesSubmissionsManifests.git
     path: overlays/production
-    targetRevision: production
+    targetRevision: master
   destination:
     server: https://kubernetes.default.svc
     namespace: production
