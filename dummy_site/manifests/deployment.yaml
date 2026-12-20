@@ -1,0 +1,23 @@
+# Local image. Build and import before apply:
+#   docker build -f dummy_site/Dockerfile -t ghcr.io/joonarafael/dummy-site-controller:5.1 .
+#   k3d image import ghcr.io/joonarafael/dummy-site-controller:5.1 -c k3s-default
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dummy-site-controller
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dummy-site-controller
+  template:
+    metadata:
+      labels:
+        app: dummy-site-controller
+    spec:
+      serviceAccountName: dummy-site-controller
+      containers:
+        - name: dummy-site-controller
+          image: ghcr.io/joonarafael/dummy-site-controller:5.1
+          imagePullPolicy: IfNotPresent

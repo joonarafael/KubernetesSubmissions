@@ -4,6 +4,7 @@
     "description": "",
     "workspaces": [
         "broadcaster",
+        "dummy_site",
         "log_output",
         "ping_pong",
         "the_project",
