@@ -22,9 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ssh-key: ${{ secrets.LOG_OUTPUT_DEPLOY_KEY }}
-          fetch-depth: 0
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -57,6 +54,14 @@ jobs:
           docker push "$TODO_BACKUP"
           docker push "$TODO_BROADCASTER"
 
+      - name: Checkout Manifests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: joonarafael/KubernetesSubmissionsManifests
+          ref: master
+          path: config
+          ssh-key: ${{ secrets.MANIFESTS_DEPLOY_KEY }}
+
       - name: Set Up Kustomize
         uses: imranismail/setup-kustomize@53f941b41dca13ed61874bbc6b4b6e1562877530 # v3.0.0
         with:
@@ -64,7 +69,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Use The Published Images
-        working-directory: overlays/production
+        working-directory: config/overlays/production
         run: |
           kustomize edit set image \
             "PROJECT/TODO_APP=$TODO_APP" \
@@ -73,25 +78,19 @@ jobs:
             "PROJECT/TODO_BACKUP=$TODO_BACKUP" \
             "PROJECT/TODO_BROADCASTER=$TODO_BROADCASTER"
 
-      - name: Publish The Production Branch
+      - name: Commit Production kustomization.yaml
+        working-directory: config
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git checkout -B production
 
           git add overlays/production/kustomization.yaml
 
           if git diff --cached --quiet; then
             echo "No kustomization change to commit"
-          else
-            git commit -m "New production version released ${GITHUB_REF_NAME} [skip ci]"
+            exit 0
           fi
 
-          # The production branch is the tagged tree plus the image tags.
-          # A later tag is not a descendant of the previous production commit.
-          if git ls-remote --exit-code --heads origin production >/dev/null; then
-            git push --force-with-lease origin production
-          else
-            git push origin production
-          fi
+          git commit -m "New production version released ${GITHUB_REF_NAME}"
+          git pull --rebase origin master
+          git push origin HEAD:master

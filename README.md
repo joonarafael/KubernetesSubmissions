@@ -228,13 +228,14 @@ kubectl apply -f log_output/manifests/ -f ping_pong/manifests/
 # Secrets stay outside ArgoCD:
 #   kubectl apply -n staging -f todo_backend/manifests/secret.yaml
 #   kubectl apply -n production -f todo_backend/manifests/secret.yaml
-kubectl apply -k overlays/staging
-kubectl apply -k overlays/production
+# Manifests live in the sibling KubernetesSubmissionsManifests checkout:
+kubectl apply -k ../KubernetesSubmissionsManifests/overlays/staging
+kubectl apply -k ../KubernetesSubmissionsManifests/overlays/production
 ```
 
 Each manifest file has the same apply order in its header if a one-shot directory apply complains about ordering. Re-run the apply once the Gateway API CRDs are installed.
 
-A push that touches the project sources starts `.github/workflows/main.yaml`. That workflow publishes images to GHCR and commits the new tags into `overlays/staging/kustomization.yaml`. ArgoCD applies staging from `master`. A git tag starts `.github/workflows/production.yaml`, which publishes images tagged with the tag name and updates the `production` branch. ArgoCD applies production from that branch. GKE is not used for this chapter.
+A push that touches the project sources starts `.github/workflows/main.yaml`. That workflow publishes images to GHCR and commits the new tags into `overlays/staging/kustomization.yaml` in [KubernetesSubmissionsManifests](https://github.com/joonarafael/KubernetesSubmissionsManifests). ArgoCD applies staging from that repository's `master`. A git tag starts `.github/workflows/production.yaml`, which publishes images tagged with the tag name and commits the production overlay in the same manifests repository. ArgoCD applies production from `master` as well. GKE is not used for this chapter.
 
 Switch kubectl between laptop and cloud explicitly:
 
