@@ -1,0 +1,79 @@
+# Serves Wikipedia pages from a shared emptyDir.
+# The init container writes the Kubernetes article before nginx starts.
+# The sidecar then replaces that file with a random article every 5-15 minutes.
+# Apply the ConfigMap first:
+#   kubectl apply -f wikipedia/manifests/configmap.yaml
+#   kubectl apply -f wikipedia/manifests/deployment.yaml
+#   kubectl apply -f wikipedia/manifests/service.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wikipedia
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wikipedia
+  template:
+    metadata:
+      labels:
+        app: wikipedia
+    spec:
+      # curl runs as 100:101 and nginx workers as 101:101. fsGroup lets both
+      # use the emptyDir without running the fetch containers as root.
+      securityContext:
+        fsGroup: 101
+      volumes:
+        - name: www
+          emptyDir: {}
+        - name: fetch-script
+          configMap:
+            name: wikipedia-fetch
+            defaultMode: 0555
+      initContainers:
+        - name: wikipedia-init
+          image: curlimages/curl:8.23.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - /scripts/fetch.sh
+            - once
+            - https://en.wikipedia.org/wiki/Kubernetes
+          volumeMounts:
+            - name: www
+              mountPath: /usr/share/nginx/html
+            - name: fetch-script
+              mountPath: /scripts
+              readOnly: true
+      containers:
+        - name: nginx
+          image: nginx:1.29-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: www
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+        - name: wikipedia-sidecar
+          image: curlimages/curl:8.23.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - /scripts/fetch.sh
+            - loop
+          volumeMounts:
+            - name: www
+              mountPath: /usr/share/nginx/html
+            - name: fetch-script
+              mountPath: /scripts
+              readOnly: true
