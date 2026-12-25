@@ -1,0 +1,68 @@
+# Shared by the init container and the sidecar. Both write index.html into
+# nginx's public www directory, which is an emptyDir in this pod.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wikipedia-fetch
+  namespace: exercises
+data:
+  fetch.sh: |
+    #!/bin/sh
+    # Fetch one Wikipedia page and replace index.html in the shared www volume.
+    # Usage:
+    #   fetch.sh once <url>   write that page and exit (init container)
+    #   fetch.sh loop         wait 5-15 minutes, then keep replacing the page
+    set -eu
+
+    WWW_DIR="${WWW_DIR:-/usr/share/nginx/html}"
+    PAGE_FILE="${WWW_DIR}/index.html"
+    USER_AGENT='KubernetesSubmissions-wikipedia/5.4 (DevOps with Kubernetes course exercise)'
+    CURL_MAX_TIME=30
+    MIN_WAIT_SECONDS=300
+    MAX_WAIT_SECONDS=900
+
+    fetch_page() {
+      url="$1"
+      tmp="${PAGE_FILE}.tmp"
+
+      if ! effective=$(curl -fsSL --max-time "$CURL_MAX_TIME" -A "$USER_AGENT" \
+        -o "$tmp" -w '%{url_effective}' "$url"); then
+        rm -f "$tmp"
+        echo "Failed to fetch ${url}" >&2
+        return 1
+      fi
+
+      mv "$tmp" "$PAGE_FILE"
+      echo "Saved ${effective} to ${PAGE_FILE}"
+    }
+
+    random_wait_seconds() {
+      span=$((MAX_WAIT_SECONDS - MIN_WAIT_SECONDS + 1))
+      echo $((MIN_WAIT_SECONDS + RANDOM % span))
+    }
+
+    mode="${1:-}"
+
+    case "$mode" in
+      once)
+        if [ -z "${2:-}" ]; then
+          echo 'fetch.sh once requires a URL' >&2
+          exit 1
+        fi
+        fetch_page "$2"
+        ;;
+      loop)
+        while true; do
+          delay=$(random_wait_seconds)
+          echo "Waiting ${delay}s before fetching a random Wikipedia page"
+          sleep "$delay"
+          if ! fetch_page 'https://en.wikipedia.org/wiki/Special:Random'; then
+            echo 'Random page fetch failed; will retry after the next wait' >&2
+          fi
+        done
+        ;;
+      *)
+        echo 'Usage: fetch.sh once <url> | fetch.sh loop' >&2
+        exit 1
+        ;;
+    esac
