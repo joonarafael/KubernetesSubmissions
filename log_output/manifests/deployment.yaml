@@ -50,6 +50,8 @@ spec:
               value: /usr/src/app/files/log.txt
             - name: PING_PONG_URL
               value: http://ping-pong:8080/pings
+            - name: GREETER_URL
+              value: http://greeter-svc:8080/
             - name: MESSAGE
               valueFrom:
                 configMapKeyRef:

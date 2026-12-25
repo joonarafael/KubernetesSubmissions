@@ -1,0 +1,8 @@
+# Ambient mode plus a namespace waypoint, so HTTPRoute can split greeter traffic.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: exercises
+  labels:
+    istio.io/dataplane-mode: ambient
+    istio.io/use-waypoint: waypoint
