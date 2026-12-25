@@ -5,6 +5,7 @@
     "workspaces": [
         "broadcaster",
         "dummy_site",
+        "greeter",
         "log_output",
         "ping_pong",
         "the_project",

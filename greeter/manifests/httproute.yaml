@@ -1,0 +1,21 @@
+# Split mesh traffic that arrives at greeter-svc: 75% to v1, 25% to v2.
+# parentRefs points at the Service, not at the ingress Gateway.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: greeter
+  namespace: exercises
+spec:
+  parentRefs:
+    - group: ''
+      kind: Service
+      name: greeter-svc
+      port: 8080
+  rules:
+    - backendRefs:
+        - name: greeter-svc-1
+          port: 8080
+          weight: 75
+        - name: greeter-svc-2
+          port: 8080
+          weight: 25

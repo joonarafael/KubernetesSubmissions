@@ -1,4 +1,5 @@
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
+import { greeterUrl, isGreetingError, readGreeting } from './greeting.js';
 import { isPingCountError, pingPongUrl, readPingCount } from './ping-count.js';
 import { logFilePath } from './log-file.js';
 import { readFile } from 'node:fs/promises';
@@ -13,11 +14,19 @@ const FILE_NOT_FOUND = 'ENOENT';
 
 const filePath = logFilePath(process.env.LOG_FILE);
 const pingUrl = pingPongUrl(process.env.PING_PONG_URL);
+const greetingUrl = greeterUrl(process.env.GREETER_URL);
 const message = process.env.MESSAGE ?? '';
 const informationFile = process.env.INFORMATION_FILE;
 
-function statusResponse(logContent: string, pingCount: number, informationContent: string): string {
-    return `file content: ${informationContent.trim()}\nenv variable: MESSAGE=${message}\n${logContent.trim()}.\nPing / Pongs: ${pingCount}\n`;
+interface StatusParts {
+    greeting: string;
+    informationContent: string;
+    logContent: string;
+    pingCount: number;
+}
+
+function statusResponse(parts: StatusParts): string {
+    return `file content: ${parts.informationContent.trim()}\nenv variable: MESSAGE=${message}\n${parts.logContent.trim()}.\nPing / Pongs: ${parts.pingCount}\ngreetings: ${parts.greeting}\n`;
 }
 
 function parsePort(value: string | undefined): number {
@@ -62,6 +71,24 @@ function sendText(response: ServerResponse, status: number, body: string): void 
     response.end(body);
 }
 
+function sendDependencyError(response: ServerResponse, error: unknown): boolean {
+    if (isPingCountError(error)) {
+        console.log(`Failed to read ping count: ${error.message}`);
+        sendText(response, HTTP_SERVICE_UNAVAILABLE, 'Ping count is not available\n');
+
+        return true;
+    }
+
+    if (isGreetingError(error)) {
+        console.log(`Failed to read greeting: ${error.message}`);
+        sendText(response, HTTP_SERVICE_UNAVAILABLE, 'Greeting is not available\n');
+
+        return true;
+    }
+
+    return false;
+}
+
 function sendReadError(response: ServerResponse, error: unknown): void {
     if (isFileNotFound(error)) {
         sendText(response, HTTP_SERVICE_UNAVAILABLE, 'Log file is not available yet\n');
@@ -69,10 +96,7 @@ function sendReadError(response: ServerResponse, error: unknown): void {
         return;
     }
 
-    if (isPingCountError(error)) {
-        console.log(`Failed to read ping count: ${error.message}`);
-        sendText(response, HTTP_SERVICE_UNAVAILABLE, 'Ping count is not available\n');
-
+    if (sendDependencyError(response, error)) {
         return;
     }
 
@@ -89,10 +113,15 @@ function sendStatus(response: ServerResponse): void {
     const logPromise = readFile(filePath, 'utf8');
     const informationPromise = readFile(informationFile, 'utf8');
     const pingPromise = readPingCount(pingUrl);
+    const greetingPromise = readGreeting(greetingUrl);
 
-    Promise.all([logPromise, informationPromise, pingPromise])
-        .then(([logContent, informationContent, pingCount]) => {
-            sendText(response, HTTP_OK, statusResponse(logContent, pingCount, informationContent));
+    Promise.all([logPromise, informationPromise, pingPromise, greetingPromise])
+        .then(([logContent, informationContent, pingCount, greeting]) => {
+            sendText(
+                response,
+                HTTP_OK,
+                statusResponse({ greeting, informationContent, logContent, pingCount }),
+            );
         })
         .catch((error: unknown) => {
             if (isFileNotFound(error)) {
@@ -127,6 +156,7 @@ server.listen(port, '0.0.0.0', () => {
 
     console.log(`Reading log file ${filePath}`);
     console.log(`Reading ping count ${pingUrl}`);
+    console.log(`Reading greeting ${greetingUrl}`);
     console.log(`Server started in port ${boundPort}`);
 });
 
