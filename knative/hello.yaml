@@ -1,0 +1,21 @@
+# Exercise 5.6: first Knative Service.
+# Apply after Knative Serving and Kourier are installed:
+#   kubectl apply -f knative/hello.yaml
+#   kubectl get ksvc hello
+# Access from the host with the Host header from the URL column:
+#   curl -H "Host: hello.default.<lb-ip>.sslip.io" http://localhost:8081
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hello
+  namespace: default
+spec:
+  template:
+    spec:
+      containers:
+        - image: ghcr.io/knative/helloworld-go:latest
+          env:
+            - name: TARGET
+              value: World
+          ports:
+            - containerPort: 8080

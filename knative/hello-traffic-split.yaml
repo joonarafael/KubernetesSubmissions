@@ -1,0 +1,25 @@
+# Exercise 5.6: split traffic 50/50 between the original revision
+# (TARGET=World) and the latest revision (TARGET=Knative).
+# Revision names are assigned by the cluster; hello-00001 is the usual
+# first revision. Check with: kubectl get revisions
+#   kubectl apply -f knative/hello-traffic-split.yaml
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hello
+  namespace: default
+spec:
+  template:
+    spec:
+      containers:
+        - image: ghcr.io/knative/helloworld-go:latest
+          env:
+            - name: TARGET
+              value: Knative
+          ports:
+            - containerPort: 8080
+  traffic:
+    - revisionName: hello-00001
+      percent: 50
+    - latestRevision: true
+      percent: 50
