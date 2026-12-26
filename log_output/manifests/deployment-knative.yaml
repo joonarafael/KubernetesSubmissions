@@ -1,0 +1,81 @@
+# Exercise 5.7: log-output talking to serverless ping-pong.
+# Knative routes by Host, so the short name http://ping-pong is not enough.
+# Use the fully qualified cluster DNS name, and port 80 because that is the
+# port of the Knative Service.
+# The log file is shared only by the writer and reader in this pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-output
+  namespace: exercises
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-output
+  template:
+    metadata:
+      labels:
+        app: log-output
+    spec:
+      securityContext:
+        fsGroup: 1000
+      volumes:
+        - name: log-data
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: log-output-config
+      containers:
+        - name: log-writer
+          image: log-output:5.3
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - dist/writer.js
+          env:
+            - name: LOG_FILE
+              value: /usr/src/app/files/log.txt
+          volumeMounts:
+            - name: log-data
+              mountPath: /usr/src/app/files
+        - name: log-reader
+          image: log-output:5.3
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - dist/reader.js
+          env:
+            - name: PORT
+              value: '8080'
+            - name: LOG_FILE
+              value: /usr/src/app/files/log.txt
+            - name: PING_PONG_URL
+              value: http://ping-pong.exercises.svc.cluster.local/pings
+            - name: GREETER_URL
+              value: http://greeter-svc.exercises.svc.cluster.local:8080/
+            - name: MESSAGE
+              valueFrom:
+                configMapKeyRef:
+                  name: log-output-config
+                  key: MESSAGE
+            - name: INFORMATION_FILE
+              value: /config/information.txt
+          ports:
+            - name: http
+              containerPort: 8080
+          # / stays unavailable until the reader can fetch ping count and greeting.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 3
+          volumeMounts:
+            - name: log-data
+              mountPath: /usr/src/app/files
+              readOnly: true
+            - name: config
+              mountPath: /config
+              readOnly: true
