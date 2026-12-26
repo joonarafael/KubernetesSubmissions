@@ -1,0 +1,68 @@
+# Apply after Knative Serving is installed and Postgres is ready:
+#   kubectl apply -f manifests/namespace.yaml
+#   kubectl apply -f ping_pong/manifests/configmap.yaml \
+#     -f ping_pong/manifests/secret.yaml \
+#     -f ping_pong/manifests/statefulset.yaml \
+#     -f ping_pong/manifests/kservice.yaml
+#
+# Do not apply ping_pong/manifests/service.yaml with this file. Knative
+# creates the Kubernetes Service ping-pong itself, on port 80.
+#
+# Cluster-local callers must use the FQDN:
+#   http://ping-pong.exercises.svc.cluster.local/pings
+# From the host, use the URL from kubectl get ksvc -n exercises:
+#   curl -H "Host: ping-pong.exercises.172.22.0.2.sslip.io" http://localhost:8081
+# Knative resolves image tags to digests. Local k3d images use the
+# dev.local registry prefix, and config-deployment skips tag resolving
+# for that prefix:
+#   kubectl patch configmap/config-deployment -n knative-serving --type merge \
+#     -p '{"data":{"registries-skipping-tag-resolving":"kind.local,ko.local,dev.local"}}'
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ping-pong
+  namespace: exercises
+spec:
+  template:
+    spec:
+      containers:
+        - name: ping-pong
+          image: dev.local/ping-pong:5.3
+          imagePullPolicy: IfNotPresent
+          env:
+            # Knative injects PORT from containerPort. Setting it here is rejected.
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_HOST
+            - name: POSTGRES_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_PORT
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: ping-pong-config
+                  key: POSTGRES_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ping-pong-postgres
+                  key: POSTGRES_PASSWORD
+          ports:
+            - containerPort: 8080
+          # /health reads the counter without recording a ping.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 1
+            periodSeconds: 5
+            timeoutSeconds: 3
